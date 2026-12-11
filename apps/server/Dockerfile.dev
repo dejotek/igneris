@@ -1,0 +1,16 @@
+
+FROM node:24-bookworm-slim
+
+ENV NODE_ENV=development
+
+WORKDIR /app
+
+RUN corepack enable
+
+COPY . .
+
+RUN pnpm install --frozen-lockfile
+
+EXPOSE 3000
+
+CMD ["pnpm", "--filter", "./apps/server", "start:dev"]
