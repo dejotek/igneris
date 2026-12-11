@@ -1,0 +1,81 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+.next/
+dist/
+build/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Expo
+.expo/
+.expo-shared/
+expo-env.d.ts
+.metro-health-check*
+web-build/
+
+# Tests
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# Package manager
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Database backups
+backups/*
+!backups/.gitkeep
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+.tmp/
+.temp/
+.cache/
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.workspace/
+
+# AI tooling
+AGENTS.md
+
+# Environment and secrets
+*.env
+*.env.*
+!.env.example
+!.env.*.example
+!*.env.example
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+*.jks
+*.keystore
+*.mobileprovision
+.deploy-*/
+
+# Mobile build artifacts
+*.apk
+*.aab
+*.ipa
