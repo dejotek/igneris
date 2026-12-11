@@ -1,1155 +1,843 @@
-# Igneris — specyfikacja projektu
+# Igneris
+
+Aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostki Ochotniczej Straży Pożarnej.
 
 ## 1. Informacje ogólne
 
-**Nazwa projektu:** Igneris  
-**Typ projektu:** aplikacja mobilna  
-**Temat pracy inżynierskiej:** aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostki Ochotniczej Straży Pożarnej  
-**Grupa docelowa:** jednostki OSP, opiekunowie MDP, członkowie OSP, osoby odpowiedzialne za sprzęt, szkolenia, badania, pojazdy i dokumentację  
-**Platforma:** Android oraz iOS  
-**Charakter systemu:** aplikacja mobilna współpracująca z zewnętrznym API  
+| Obszar | Informacja |
+| --- | --- |
+| Nazwa projektu | Igneris |
+| Temat pracy inżynierskiej | Aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostki Ochotniczej Straży Pożarnej |
+| Typ systemu | Aplikacja mobilna współpracująca z własnym API |
+| Platformy | Android, iOS |
+| Backend | NestJS, TypeScript |
+| Frontend | React Native, Expo |
+| Baza danych | PostgreSQL, TypeORM |
+| Architektura | Modularny monolit, REST API, pnpm monorepo |
+| Status dokumentu | Specyfikacja planowanego zakresu projektu |
 
-Igneris to aplikacja wspierająca organizację pracy jednostki OSP. System porządkuje informacje o członkach, wyjazdach, zbiórkach, obecnościach, wyposażeniu, badaniach, szkoleniach, sprzęcie na pojazdach oraz dokumentacji. Głównym założeniem aplikacji jest połączenie prostego interfejsu mobilnego z funkcjami, które realnie pomagają w codziennej pracy jednostki.
+Igneris wspiera codzienną organizację pracy jednostki OSP. System porządkuje informacje o członkach, badaniach, szkoleniach, uprawnieniach, sprzęcie, pojazdach, inwentaryzacjach, wyjazdach i zbiórkach. Umożliwia szybki dostęp do historii wyposażenia, kontrolę terminów oraz przygotowanie raportów PDF.
 
-Projekt powstał jako odpowiedź na problem rozproszonej dokumentacji w jednostkach OSP. W wielu przypadkach informacje są przechowywane w zeszytach, arkuszach kalkulacyjnych, osobnych plikach, komunikatorach lub w pamięci osób funkcyjnych. Igneris ma ograniczyć ten chaos, tworząc jedno miejsce do obsługi najważniejszych procesów operacyjnych i organizacyjnych.
+Grupą docelową są członkowie OSP, osoby funkcyjne, osoby odpowiedzialne za sprzęt i dokumentację oraz opiekunowie MDP. Członkowie MDP są uwzględnieni w ewidencji, ale projekt nie przewiduje osobnej platformy do zarządzania MDP.
 
 ## 2. Kontekst i uzasadnienie projektu
 
-Analiza istniejących rozwiązań dla OSP pokazała, że systemy dostępne na rynku najczęściej koncentrują się na kilku obszarach: ewidencji członków, sprzęcie, dokumentowaniu wyjazdów, alarmowaniu, terminach, raportach oraz cyfryzacji dokumentacji. Wśród analizowanych rozwiązań znalazły się między innymi OSPanel, e-Remiza, RemizaOSP.pl, Remiza360 oraz OSP Pożarnik.
+Projekt odpowiada na problem rozproszonej dokumentacji jednostek OSP. Informacje o członkach, terminach badań i wyposażeniu mogą być przechowywane w zeszytach, arkuszach kalkulacyjnych, osobnych dokumentach lub komunikatorach, co utrudnia ich bieżącą kontrolę.
 
-Wnioski z analizy wskazują, że jednostki OSP potrzebują nie tylko prostego rejestru danych, ale kompletnego narzędzia wspierającego gotowość organizacyjną. Szczególnie ważne są funkcje związane z terminami badań i szkoleń, dokumentowaniem użycia sprzętu, kontrolą wyposażenia na pojazdach oraz szybkim dostępem do historii danego elementu wyposażenia.
+Wstępna analiza istniejących rozwiązań, wskazana w pierwotnej specyfikacji projektu, obejmowała m.in. OSPanel, e-Remiza, RemizaOSP.pl, Remiza360 i OSP Pożarnik. Igneris koncentruje się na kontroli gotowości osobowej i sprzętowej oraz uporządkowaniu dokumentacji. Szczegółowe porównanie rozwiązań rynkowych stanowi odrębny element pracy inżynierskiej.
 
-Najważniejsze problemy, na które odpowiada projekt:
+Najważniejsze problemy:
 
-- brak jednego miejsca do kontroli badań, szkoleń i uprawnień,
-- trudność w szybkim sprawdzeniu, jaki sprzęt znajduje się na pojeździe,
-- brak pełnej historii użycia i stanu sprzętu po działaniach,
-- czasochłonne przygotowywanie raportów i zestawień,
-- rozproszenie danych o członkach, zbiórkach, wyjazdach i wyposażeniu,
-- ryzyko przeoczenia terminów ważnych dla gotowości jednostki.
+- brak jednego miejsca do kontroli ważności badań, szkoleń i uprawnień,
+- trudność w sprawdzeniu kompletności wyposażenia pojazdu,
+- brak spójnej historii użycia, serwisu i zmian stanu sprzętu,
+- rozproszenie danych o członkach, wyjazdach, zbiórkach i obecnościach,
+- czasochłonne przygotowywanie zestawień i raportów,
+- ryzyko przeoczenia terminów wymagających odnowienia.
+
+Igneris jest narzędziem wspierającym organizację jednostki. Nie zastępuje systemów alarmowania, dysponowania sił i środków ani formalnej oceny gotowości operacyjnej.
 
 ## 3. Cel projektu
 
-Celem projektu jest stworzenie aplikacji mobilnej, która ułatwia zarządzanie działalnością operacyjną i organizacyjną jednostki OSP. Aplikacja ma wspierać zarówno codzienne czynności administracyjne, jak i szybki dostęp do informacji potrzebnych podczas kontroli, przygotowań do działań oraz bieżącego zarządzania jednostką.
-
-Cele szczegółowe:
-
-- prowadzenie terminarza badań, szkoleń i uprawnień członków,
-- tworzenie raportów PDF z wybranych obszarów działania jednostki,
-- skanowanie kodów QR przypisanych do sprzętu,
-- prezentowanie historii serwisowej, historii użycia oraz stanu sprzętu po użyciu,
-- prowadzenie inwentaryzacji sprzętu znajdującego się na wozie,
-- uporządkowanie danych o członkach OSP i MDP,
-- obsługa zbiórek oraz list obecności,
-- przeglądanie historii alarmów i wyjazdów,
-- kontrola wyposażenia przypisanego do członków,
-- prezentowanie rankingów obecności oraz aktywności,
-- udostępnienie materiałów szkoleniowych w jednym miejscu,
-- zapewnienie przejrzystego interfejsu mobilnego.
+Celem projektu jest stworzenie aplikacji mobilnej ułatwiającej zarządzanie działalnością operacyjną i organizacyjną jednostki OSP oraz dostęp do informacji niezbędnych w codziennej pracy osób funkcyjnych.
 
-## 4. Zakres funkcjonalny projektu
-
-Zakres projektu został podzielony na funkcje priorytetowe oraz funkcje uzupełniające. Funkcje priorytetowe wynikają bezpośrednio z głównych potrzeb jednostki OSP: kontroli terminów, dokumentowania sprzętu, raportowania oraz inwentaryzacji wyposażenia.
-
-### 4.1. Funkcje priorytetowe
-
-#### Terminarz badań i szkoleń
-
-Moduł terminarza pozwala kontrolować terminy ważności badań lekarskich, szkoleń, uprawnień i innych dokumentów członków jednostki. Dzięki temu osoby odpowiedzialne za organizację mogą szybko sprawdzić, kto posiada aktualne badania, komu kończy się ważność szkolenia oraz które terminy wymagają reakcji.
-
-Zakres funkcji:
-
-- ewidencja badań lekarskich,
-- ewidencja szkoleń,
-- ewidencja uprawnień,
-- data ważności danego dokumentu lub szkolenia,
-- status terminu, np. aktualne, kończące się, przeterminowane,
-- filtrowanie terminów według członka, typu i daty,
-- oznaczanie terminów wymagających odnowienia,
-- prezentacja najważniejszych alertów na panelu głównym.
-
-#### Raporty PDF
-
-Moduł raportów PDF umożliwia wygenerowanie czytelnych dokumentów na podstawie danych zgromadzonych w aplikacji. Raporty mogą dotyczyć obecności, aktywności, wyposażenia, inwentaryzacji pojazdu, historii użycia sprzętu lub listy członków.
-
-Zakres funkcji:
-
-- generowanie raportu obecności,
-- generowanie raportu aktywności członków,
-- generowanie raportu wyposażenia członka,
-- generowanie raportu inwentaryzacji sprzętu na wozie,
-- generowanie raportu historii sprzętu,
-- zapis raportu w formacie PDF,
-- możliwość udostępnienia lub pobrania raportu,
-- przygotowanie dokumentu w formie czytelnej do archiwizacji.
-
-#### Skanowanie kodów QR sprzętu
-
-Moduł kodów QR pozwala połączyć fizyczny element wyposażenia z jego cyfrową kartą w systemie. Po zeskanowaniu kodu użytkownik może szybko sprawdzić najważniejsze informacje o sprzęcie: nazwę, lokalizację, przypisanie, stan, historię serwisową, historię użycia oraz informację o tym, w jakim stanie sprzęt pozostał po ostatnim użyciu.
-
-Zakres funkcji:
-
-- przypisanie kodu QR do elementu wyposażenia,
-- skanowanie kodu QR aparatem telefonu,
-- otwarcie karty sprzętu po skanowaniu,
-- podgląd historii serwisowej,
-- podgląd historii użycia sprzętu,
-- informacja, kiedy sprzęt był używany,
-- informacja, przy jakim zdarzeniu lub czynności sprzęt był używany,
-- informacja, kto używał lub kontrolował sprzęt,
-- zapis stanu sprzętu po użyciu,
-- oznaczenie sprzętu jako sprawny, wymagający kontroli, uszkodzony lub wycofany.
-
-#### Inwentaryzacja sprzętu na wozie
-
-Moduł inwentaryzacji sprzętu na wozie pozwala sprawdzić, czy pojazd posiada komplet wymaganych elementów wyposażenia. Funkcja jest szczególnie ważna po działaniach, ćwiczeniach lub okresowych kontrolach, gdy trzeba szybko potwierdzić, że sprzęt wrócił na swoje miejsce i jest gotowy do użycia.
-
-Zakres funkcji:
-
-- przypisanie sprzętu do konkretnego pojazdu,
-- podział wyposażenia według kategorii lub skrytek,
-- lista wymaganego sprzętu na wozie,
-- oznaczanie sprzętu jako obecny lub brakujący,
-- oznaczanie stanu sprzętu po kontroli,
-- wykrywanie braków w wyposażeniu,
-- zapis wyniku inwentaryzacji,
-- historia poprzednich inwentaryzacji,
-- możliwość wygenerowania raportu PDF z kontroli pojazdu.
-
-### 4.2. Pozostałe funkcje aplikacji
+Projekt opiera się na czterech głównych obszarach:
 
-Oprócz funkcji priorytetowych aplikacja obejmuje także pozostałe moduły wspierające codzienną organizację jednostki:
+1. **Gotowość osobowa** – ewidencja członków oraz kontrola aktualności badań, szkoleń i uprawnień.
+2. **Ewidencja sprzętu** – identyfikacja za pomocą kodów QR, bieżący stan techniczny i historia użycia oraz serwisu.
+3. **Gotowość sprzętowa pojazdów** – ewidencja pojazdów, skrytek oraz inwentaryzacja wyposażenia.
+4. **Dokumentacja i raportowanie** – raporty PDF i dostęp do informacji historycznych.
 
-- ekran startowy,
-- logowanie,
-- rejestracja,
-- panel główny,
-- lista alarmów i wyjazdów,
-- szczegóły alarmu z mapą,
-- moduł aktywności,
-- tworzenie zbiórek,
-- edycja listy obecności,
-- lista członków,
-- profil członka,
-- ewidencja wyposażenia i szafek,
-- ranking obecności,
-- ranking aktywności,
-- materiały szkoleniowe,
-- dolna nawigacja aplikacji,
-- komunikaty sukcesu i błędu.
-
-## 5. Użytkownicy i role
-
-### 5.1. Administrator
+Funkcje uzupełniające obejmują historię wyjazdów, zbiórki, ćwiczenia, obecności i wyposażenie osobiste członków.
 
-Administrator posiada dostęp do pełnej funkcjonalności aplikacji. Może zarządzać członkami, terminami, raportami, sprzętem, pojazdami, zbiórkami, obecnościami i wyposażeniem.
+## 4. Zakres projektu
 
-Przykładowe uprawnienia:
+### 4.1. Zakres podstawowy (MVP)
 
-- przeglądanie panelu głównego,
-- przeglądanie alarmów i wyjazdów,
-- tworzenie oraz edycja zbiórek,
-- edycja list obecności,
-- zarządzanie członkami,
-- zarządzanie terminarzem badań i szkoleń,
-- zarządzanie wyposażeniem,
-- obsługa inwentaryzacji sprzętu na wozie,
-- skanowanie kodów QR,
-- generowanie raportów PDF,
-- przeglądanie rankingów,
-- dostęp do materiałów szkoleniowych.
+- uwierzytelnianie, sesje i kontrola dostępu,
+- ewidencja jednostki oraz członków OSP i MDP,
+- terminarz badań, szkoleń i uprawnień,
+- ewidencja sprzętu, kody QR i historia techniczna,
+- ewidencja pojazdów i skrytek,
+- inwentaryzacja wyposażenia pojazdów,
+- raporty PDF dotyczące terminów, sprzętu i inwentaryzacji,
+- panel główny z najważniejszymi statystykami i alertami,
+- rejestrowanie istotnych operacji użytkowników.
 
-### 5.2. Opiekun
-
-Opiekun korzysta głównie z funkcji organizacyjnych, szczególnie związanych z członkami, zbiórkami, aktywnością i terminami.
-
-Przykładowe uprawnienia:
-
-- tworzenie spotkań,
-- edycja obecności,
-- przeglądanie członków,
-- przeglądanie aktywności,
-- przeglądanie rankingów,
-- kontrola wybranych terminów,
-- podgląd wyposażenia,
-- generowanie podstawowych raportów.
+### 4.2. Zakres uzupełniający
 
-### 5.3. Członek
-
-Członek korzysta z aplikacji głównie w celu przeglądania informacji dotyczących siebie, wyjazdów, materiałów, aktywności i przypisanego wyposażenia.
-
-Przykładowe uprawnienia:
-
-- przeglądanie panelu głównego,
-- przeglądanie alarmów,
-- dostęp do własnego konta,
-- podgląd własnych badań, szkoleń i terminów,
-- podgląd przypisanego wyposażenia,
-- dostęp do materiałów szkoleniowych.
-
-## 6. Moduły aplikacji
-
-### 6.1. Panel główny
-
-Panel główny prezentuje najważniejsze informacje o jednostce w skróconej formie. Jest to pierwszy ekran widoczny po zalogowaniu.
-
-Funkcje:
-
-- powitanie użytkownika,
-- liczba wyjazdów w bieżącym roku,
-- liczba strażaków,
-- liczba członków MDP,
-- liczba zbiórek w bieżącym roku,
-- skrót do terminów wymagających uwagi,
-- skrót do braków w wyposażeniu pojazdu,
-- skrót do ostatnich alarmów,
-- karta informacyjna aplikacji,
-- karuzela ze statystykami.
-
-Cel modułu:
-
-- szybka ocena stanu jednostki,
-- ograniczenie konieczności przechodzenia przez wiele ekranów,
-- prezentacja najważniejszych danych w jednym miejscu.
-
-### 6.2. Terminarz badań i szkoleń
-
-Terminarz jest jednym z głównych modułów aplikacji. Pozwala kontrolować aktualność badań, szkoleń, uprawnień i dokumentów członków jednostki.
-
-Funkcje:
-
-- dodanie terminu badania lub szkolenia,
-- przypisanie terminu do członka,
-- określenie typu terminu,
-- zapis daty wykonania,
-- zapis daty ważności,
-- oznaczenie statusu terminu,
-- filtrowanie terminów według typu, członka i statusu,
-- wyświetlanie terminów kończących się w najbliższym czasie,
-- prezentacja przeterminowanych badań i szkoleń,
-- przygotowanie danych do raportu PDF.
-
-Przykładowe typy wpisów:
-
-- badania lekarskie,
-- szkolenie podstawowe,
-- szkolenie KPP,
-- szkolenie kierowcy-konserwatora,
-- uprawnienia do kierowania pojazdem,
-- inne szkolenia lub dokumenty wymagające odnowienia.
-
-### 6.3. Raporty PDF
-
-Raporty PDF pozwalają zamienić dane z aplikacji w czytelne dokumenty. Funkcja ta wspiera archiwizację, przygotowanie dokumentacji oraz szybkie przekazanie informacji poza aplikację.
-
-Funkcje:
-
-- wybór typu raportu,
-- wybór zakresu dat,
-- wybór członka, pojazdu lub sprzętu,
-- generowanie raportu w formacie PDF,
-- zapis raportu,
-- udostępnienie raportu,
-- oznaczenie daty wygenerowania dokumentu,
-- podstawowe podsumowania liczbowe.
-
-Przykładowe raporty:
-
-- raport obecności ze zbiórek,
-- raport aktywności członków,
-- raport terminów badań i szkoleń,
-- raport wyposażenia członka,
-- raport inwentaryzacji sprzętu na wozie,
-- raport historii użycia sprzętu,
-- raport braków w wyposażeniu.
-
-### 6.4. Skanowanie kodów QR i karta sprzętu
-
-Moduł QR umożliwia szybki dostęp do informacji o sprzęcie. Każdy element wyposażenia może posiadać indywidualny kod QR, który po zeskanowaniu otwiera kartę sprzętu.
-
-Funkcje:
-
-- skanowanie kodu QR z poziomu aplikacji,
-- powiązanie kodu z elementem wyposażenia,
-- otwarcie karty sprzętu po zeskanowaniu,
-- podgląd podstawowych danych sprzętu,
-- podgląd miejsca przechowywania,
-- podgląd przypisania do pojazdu lub szafki,
-- podgląd historii serwisowej,
-- podgląd historii użycia,
-- zapis nowego użycia sprzętu,
-- zapis stanu sprzętu po użyciu.
-
-Dane widoczne na karcie sprzętu:
-
-- nazwa sprzętu,
-- numer identyfikacyjny lub kod,
-- kategoria,
-- lokalizacja,
-- przypisany pojazd,
-- status techniczny,
-- data ostatniego użycia,
-- data ostatniego serwisu,
-- uwagi po użyciu,
-- historia zmian stanu.
-
-Statusy sprzętu:
-
-- sprawny,
-- wymaga kontroli,
-- uszkodzony,
-- w serwisie,
-- wycofany z użycia.
-
-### 6.5. Historia użycia i historia serwisowa sprzętu
-
-Historia sprzętu pozwala odtworzyć, kiedy dany element był używany, przy jakim zdarzeniu, przez kogo został sprawdzony oraz w jakim stanie pozostał po użyciu.
-
-Funkcje:
-
-- zapis zdarzenia użycia sprzętu,
-- powiązanie użycia z wyjazdem, ćwiczeniami lub kontrolą,
-- zapis daty użycia,
-- zapis osoby odpowiedzialnej,
-- opis stanu po użyciu,
-- oznaczenie potrzeby serwisu,
-- zapis czynności serwisowej,
-- historia wykonanych przeglądów,
-- historia napraw,
-- szybki podgląd ostatnich zdarzeń z poziomu karty sprzętu.
-
-Przykładowe dane wpisu historii:
-
-- data,
-- typ wpisu: użycie, kontrola, serwis, naprawa,
-- powiązany wyjazd lub ćwiczenie,
-- osoba odpowiedzialna,
-- stan przed użyciem,
-- stan po użyciu,
-- notatka.
-
-### 6.6. Inwentaryzacja sprzętu na wozie
-
-Moduł inwentaryzacji pozwala kontrolować wyposażenie znajdujące się na pojeździe. Użytkownik może sprawdzić listę wymaganego sprzętu i oznaczyć, które elementy są obecne, a których brakuje.
-
-Funkcje:
-
-- wybór pojazdu,
-- lista sprzętu przypisanego do pojazdu,
-- podział sprzętu według skrytek lub kategorii,
-- oznaczanie elementu jako obecny,
-- oznaczanie elementu jako brakujący,
-- oznaczanie stanu sprzętu,
-- zapis daty kontroli,
-- zapis osoby wykonującej inwentaryzację,
-- wykrywanie braków,
-- podsumowanie kontroli,
-- historia inwentaryzacji,
-- wygenerowanie raportu PDF z inwentaryzacji.
-
-Przykładowe statusy podczas inwentaryzacji:
-
-- obecny i sprawny,
-- obecny, ale wymaga kontroli,
-- brakujący,
-- uszkodzony,
-- w serwisie.
-
-### 6.7. Moduł alarmów i wyjazdów
-
-Moduł alarmów służy do przeglądania historii zgłoszeń i wyjazdów jednostki.
-
-Funkcje:
-
-- pobieranie listy alarmów z API,
-- sortowanie alarmów od najnowszych,
-- paginacja danych,
-- doładowywanie kolejnych pozycji przy przewijaniu,
-- rozróżnienie typu zdarzenia,
-- wyświetlanie adresu,
-- wyświetlanie daty,
-- wyświetlanie autora wpisu,
-- rozwijanie szczegółów alarmu,
-- prezentacja lokalizacji na mapie,
-- powiązanie wyjazdu z użytym sprzętem,
-- obsługa sytuacji braku współrzędnych.
-
-Typy zdarzeń:
-
-- `P` — pożar,
-- `MZ` — miejscowe zagrożenie,
-- inne — tablica gotowości lub wpis informacyjny.
-
-### 6.8. Mapa alarmu
-
-Po rozwinięciu alarmu aplikacja może wyświetlić mapę z lokalizacją zdarzenia.
-
-Funkcje:
-
-- konwersja współrzędnych z formatu DMS do wartości dziesiętnych,
-- wyświetlenie mapy,
-- ustawienie znacznika miejsca zdarzenia,
-- komunikat o braku dokładnego położenia.
-
-### 6.9. Moduł zbiórek i obecności
-
-Moduł zbiórek pozwala dodawać spotkania oraz prowadzić listę obecności.
-
-Funkcje:
-
-- wpisanie tematu zajęć,
-- wybór daty z kalendarza,
-- zapis spotkania do API,
-- wybór spotkania z listy,
-- pobieranie listy uczestników,
-- sortowanie uczestników według nazwiska,
-- zaznaczanie obecnych osób,
-- odznaczanie osób,
-- licznik obecnych,
-- licznik wszystkich uczestników,
-- procent frekwencji,
-- zapis listy obecności,
-- przygotowanie danych do raportu PDF.
-
-### 6.10. Moduł członków
-
-Moduł członków służy do przeglądania listy osób należących do jednostki lub MDP.
-
-Funkcje:
-
-- pobieranie użytkowników z API,
-- filtrowanie członków według roli,
-- prezentacja członków w kafelkach,
-- przejście do szczegółów członka,
-- obsługa widoku własnego konta,
-- obsługa widoku wyposażenia,
-- podgląd terminów członka,
-- podgląd obecności i aktywności członka.
-
-### 6.11. Profil członka
-
-Profil członka prezentuje podstawowe informacje o wybranej osobie.
-
-Funkcje:
-
-- imię i nazwisko,
-- funkcja,
-- sekcja wiekowa,
-- liczba obecności na zbiórkach,
-- data urodzenia,
-- wiek,
-- data deklaracji,
-- staż,
-- podgląd badań i szkoleń,
-- przejście do szafki,
-- przejście do punktów.
-
-### 6.12. Moduł wyposażenia i szafek
-
-Moduł szafki pozwala kontrolować wyposażenie przypisane do konkretnego członka.
-
-Funkcje:
-
-- pobieranie szafki członka,
-- pobieranie listy elementów wyposażenia,
-- sortowanie wyposażenia,
-- zaznaczanie rzeczy znajdujących się w szafce,
-- oznaczanie rzeczy jako wypożyczone,
-- rozróżnienie wyposażenia wymaganego i opcjonalnego,
-- liczba elementów posiadanych,
-- liczba elementów wypożyczonych,
-- liczba brakujących elementów wymaganych,
-- liczba brakujących elementów opcjonalnych,
-- zapis zmian do API,
-- obsługa sytuacji, gdy członek nie ma przypisanej szafki.
-
-Statusy elementu wyposażenia:
-
-- `owned` — element znajduje się w szafce,
-- `rented` — element jest wypożyczony,
-- `optional` — element opcjonalny, którego brakuje,
-- `none` — element wymagany, którego brakuje.
-
-### 6.13. Rankingi
-
-Aplikacja posiada ranking obecności oraz ranking aktywności.
-
-Ranking obecności:
-
-- pobieranie członków,
-- pobieranie spotkań,
-- liczenie udziału członka w spotkaniach,
-- sortowanie malejąco według liczby obecności,
-- prezentacja miejsc rankingowych,
-- wyróżnienie pierwszych trzech miejsc,
-- podsumowanie liczby zbiórek, członków i obecności.
-
-Ranking aktywności:
-
-- pobieranie aktywności,
-- pobieranie członków,
-- obliczanie punktów ważonych,
-- sortowanie malejąco według sumy punktów,
-- prezentacja rankingu,
-- wyróżnienie najlepszych wyników.
-
-Sposób liczenia aktywności:
-
-```text
-liczba punktów = punkty * waga
-```
-
-### 6.14. Materiały szkoleniowe
-
-Moduł materiałów udostępnia linki do dokumentów szkoleniowych.
-
-Funkcje:
-
-- lista materiałów,
-- tytuł materiału,
-- krótki opis,
-- otwieranie dokumentu w przeglądarce,
-- obsługa błędu otwarcia linku.
-
-Przykładowe materiały:
-
-- rozwijanie linii i zajmowanie stanowisk gaśniczych,
-- sprzęt ochrony dróg oddechowych,
-- ubrania ochronne,
-- pierwsza pomoc przedmedyczna.
-
-### 6.15. Logowanie i rejestracja
-
-Moduł autoryzacji odpowiada za dostęp użytkownika do aplikacji.
-
-Funkcje logowania:
-
-- logowanie za pomocą adresu e-mail i hasła,
-- walidacja pustych pól,
-- obsługa błędów logowania,
-- pobieranie danych zalogowanego użytkownika,
-- zapis tokenu autoryzacyjnego,
-- możliwość pokazania lub ukrycia hasła.
-
-Funkcje rejestracji:
-
-- wpisanie imienia i nazwiska lub nazwy użytkownika,
-- wpisanie adresu e-mail,
-- wpisanie hasła,
-- powtórzenie hasła,
-- walidacja zgodności haseł,
-- utworzenie konta przez API,
-- automatyczne zalogowanie po poprawnej rejestracji.
-
-### 6.16. Dolna nawigacja
-
-Dolna nawigacja pozwala szybko przełączać się między głównymi ekranami aplikacji.
-
-Zakładki:
-
-- Start,
-- Wyjazdy,
-- Aktywność,
-- Nauka,
-- Trening.
-
-Funkcje:
-
-- wskazywanie aktywnej zakładki,
-- ikony aktywne i nieaktywne,
-- ukrywanie nawigacji podczas pisania na klawiaturze,
-- obsługa bezpiecznego obszaru ekranu,
-- przechodzenie między ekranami bez budowania nadmiernej historii nawigacji.
+Funkcje planowane po zrealizowaniu podstawowych procesów:
+
+- historia wyjazdów i zdarzeń wraz z prostą mapą lokalizacji,
+- zbiórki, ćwiczenia i listy obecności,
+- wyposażenie osobiste przypisane członkowi w ramach modułu sprzętu,
+- dodatkowe raporty dotyczące obecności i wyposażenia osobistego.
+
+### 4.3. Poza zakresem pracy inżynierskiej
+
+- ranking obecności i ranking aktywności, punkty oraz wagi,
+- biblioteka materiałów szkoleniowych i osobny moduł edukacyjny,
+- osobny moduł treningowy oraz dedykowany system obsługi MDP,
+- publiczna, samodzielna rejestracja użytkowników,
+- panel administracyjny WWW jako wymagany element systemu,
+- powiadomienia push i alarmowanie w czasie rzeczywistym,
+- integracja z systemami alarmowania PSP,
+- pełna synchronizacja offline,
+- konfigurowalny przez administratora system ról i uprawnień,
+- osobny CMS, mikroserwisy oraz infrastruktura kolejkowa niewynikająca z rzeczywistych potrzeb.
+
+Panel WWW (np. Next.js), powiadomienia push oraz szersza obsługa wielu jednostek mogą stanowić kierunki dalszego rozwoju. Aplikacja mobilna musi umożliwiać wykonanie podstawowych operacji administracyjnych bez panelu WWW.
+
+### 4.4. Założenie dotyczące jednostek OSP
+
+MVP zakłada pracę w ramach jednej jednostki OSP. Model danych przewiduje encję `Department` oraz przypisanie danych organizacyjnych do jednostki. Pozwala to w przyszłości rozszerzyć system bez przebudowy całego modelu danych.
+
+W MVP nie przewiduje się samodzielnego zakładania kolejnych jednostek, przełączania między nimi ani zarządzania wieloma jednostkami z jednego konta. Backend egzekwuje zakres jednostki wynikający z uwierzytelnionego konta, a nie z dowolnego identyfikatora przesłanego przez klienta.
+
+## 5. Użytkownicy i uprawnienia
+
+System rozróżnia konto użytkownika, profil członka jednostki oraz rolę aplikacyjną. Funkcja pełniona w OSP nie jest automatycznie rolą w systemie. Członek jednostki może być ujęty w ewidencji bez posiadania konta.
+
+### 5.1. Administrator (`ADMIN`)
+
+Zarządza kontami, członkami, terminami, wyposażeniem, pojazdami, inwentaryzacjami, wyjazdami, zbiórkami i raportami w obrębie swojej jednostki. Może przeglądać dziennik audytowy jednostki.
+
+### 5.2. Opiekun (`SUPERVISOR`)
+
+Wykonuje wybrane czynności organizacyjne: przegląda członków, tworzy zbiórki i ćwiczenia, edytuje obecności oraz przegląda terminy i wyposażenie w zakresie przyznanych uprawnień. Może aktualizować wyposażenie osobiste i generować podstawowe raporty organizacyjne. Nie zarządza kontami ani rolami.
+
+### 5.3. Członek (`MEMBER`)
+
+Przegląda własny profil, własne terminy, przypisane wyposażenie, historię własnych obecności oraz udostępnione informacje organizacyjne jednostki. Może skanować kody QR i odczytywać podstawowe dane sprzętu, ale nie może samodzielnie zmieniać jego stanu ani zapisywać inwentaryzacji.
+
+### 5.4. Macierz uprawnień
+
+Proponowana macierz stanowi punkt wyjścia do szczegółowego SRS. Wszystkie uprawnienia są ograniczone do jednostki użytkownika; dostęp do danych innych osób wymaga odpowiedniego uprawnienia i zakresu.
+
+| Operacja | Administrator | Opiekun | Członek |
+| --- | --- | --- | --- |
+| Zarządzanie kontami i rolami | Tak | Nie | Nie |
+| Zarządzanie członkami | Tak | Nie | Nie |
+| Odczyt profili członków | Tak | Zakres organizacyjny | Własny |
+| Dodawanie i edycja terminów | Tak | Nie | Nie |
+| Odczyt terminów | Tak | Zakres organizacyjny | Własne |
+| Odczyt sprzętu i skanowanie QR | Tak | Tak | Podstawowe dane |
+| Zarządzanie sprzętem, historią i pojazdami | Tak | Nie | Nie |
+| Aktualizacja wyposażenia osobistego | Tak | Zakres organizacyjny | Nie |
+| Przeprowadzanie i zatwierdzanie inwentaryzacji | Tak | Nie | Nie |
+| Odczyt wyjazdów | Tak | Tak | Dane udostępnione |
+| Zarządzanie wyjazdami | Tak | Nie | Nie |
+| Tworzenie zbiórek i edycja obecności | Tak | Zakres organizacyjny | Nie |
+| Odczyt obecności | Tak | Zakres organizacyjny | Własne |
+| Generowanie raportów | Tak | Podstawowe, w swoim zakresie | Nie |
+| Odczyt dziennika audytowego | Tak | Nie | Nie |
+
+Zakres organizacyjny opiekuna oznacza wyłącznie członków powierzonych mu grup organizacyjnych (np. MDP). Domyślnie brak uprawnienia oznacza odmowę dostępu. Informacje o badaniach są ograniczone do danych potrzebnych do kontroli ich ważności; system nie gromadzi diagnoz ani dokumentacji medycznej. Szczegółowy zakres danych widocznych dla poszczególnych ról wymaga potwierdzenia w SRS.
+
+## 6. Moduły funkcjonalne
+
+### 6.1. Uwierzytelnianie i konta użytkowników
+
+- logowanie przy użyciu adresu e-mail i hasła,
+- pobieranie danych aktualnie zalogowanego użytkownika,
+- bezpieczne przechowywanie i odświeżanie tokenów sesji,
+- wylogowanie i unieważnienie sesji,
+- tworzenie kont przez administratora i bezpieczna aktywacja konta,
+- blokowanie kont oraz przypisywanie ustalonych ról,
+- kontrola uprawnień do operacji i dostępu do poszczególnych zasobów po stronie API.
+
+Publiczna rejestracja nie jest dostępna. Pierwsze konto administratora jest tworzone podczas inicjalizacji systemu, poza publicznym API. Szczegółowy mechanizm aktywacji konta i odzyskiwania dostępu zostanie ustalony w SRS.
+
+### 6.2. Jednostka i członkowie
+
+- ewidencja danych jednostki,
+- dodawanie, aktualizowanie i dezaktywowanie członków,
+- rozróżnienie członkostwa OSP i MDP,
+- przechowywanie podstawowych danych osobowych, funkcji oraz daty przystąpienia,
+- filtrowanie listy członków według rodzaju członkostwa i statusu,
+- profil członka z dostępem do terminów i wyposażenia oraz, po wdrożeniu modułu zbiórek, obecności.
+
+Wiek i staż są obliczane na podstawie dat. Dane historyczne pozostają dostępne zgodnie z uprawnieniami i ustaloną polityką retencji; dezaktywacja członka nie usuwa automatycznie powiązanej historii.
+
+### 6.3. Badania, szkolenia i uprawnienia
+
+Moduł umożliwia kontrolowanie aktualności dokumentów i kwalifikacji członków jednostki.
+
+- ewidencja badań lekarskich, szkoleń oraz uprawnień,
+- przypisywanie wpisów do członka,
+- przechowywanie typu, nazwy, daty uzyskania i daty ważności, jeżeli dotyczy,
+- odnotowanie odnowienia z zachowaniem historii poprzedniego wpisu,
+- filtrowanie według członka, typu i statusu,
+- prezentacja zbliżających się terminów i terminów przeterminowanych,
+- generowanie raportów terminów.
+
+Przykładowe typy wpisów: badania lekarskie, szkolenie podstawowe, KPP, szkolenie kierowcy-konserwatora oraz uprawnienia do kierowania pojazdem.
+
+Statusy terminów:
+
+| Status techniczny | Znaczenie |
+| --- | --- |
+| `VALID` | Aktualny |
+| `EXPIRING` | Zbliża się koniec ważności |
+| `EXPIRED` | Termin minął |
+| `NO_EXPIRY` | Wpis nie posiada terminu ważności |
+
+Status jest wyliczany na podstawie daty i reguły ustalonej po stronie backendu, a nie ręcznie zmienianym polem. Proponowany próg ostrzegawczy w MVP to 30 dni. Termin ważności jest datą kalendarzową, ważną do końca wskazanego dnia. Brak daty ważności jest dopuszczalny tylko dla wpisów, które faktycznie jej nie wymagają.
+
+### 6.4. Sprzęt i historia techniczna
+
+Jeden moduł odpowiada za ewidencję sprzętu, identyfikację QR, historię użycia, serwis oraz wyposażenie osobiste. Nie powstają osobne moduły dla skanera QR, historii sprzętu i szafek.
+
+- dodawanie sprzętu z nazwą, kategorią i identyfikatorem,
+- nadawanie i przypisywanie unikalnego kodu QR,
+- skanowanie kodu aparatem telefonu i otwieranie karty sprzętu,
+- prezentacja lokalizacji, przypisania i aktualnego stanu technicznego,
+- ewidencja użycia, kontroli, napraw i przeglądów,
+- zapis stanu przed i po zmianie oraz osoby odpowiedzialnej,
+- powiązanie wpisu historii z wyjazdem lub ćwiczeniem, jeśli odpowiedni moduł został wdrożony,
+- przeglądanie chronologicznej historii sprzętu.
+
+Statusy techniczne sprzętu:
+
+| Status techniczny | Znaczenie |
+| --- | --- |
+| `OPERATIONAL` | Sprawny |
+| `REQUIRES_INSPECTION` | Wymaga kontroli |
+| `DAMAGED` | Uszkodzony |
+| `IN_SERVICE` | W serwisie |
+| `RETIRED` | Wycofany z użycia |
+
+Zmiana stanu technicznego oraz zapis odpowiadającego jej zdarzenia historii stanowią jedną operację transakcyjną. Kod QR służy wyłącznie do identyfikacji zasobu; nie zawiera danych osobowych i nie zastępuje autoryzacji.
+
+W ramach zakresu uzupełniającego sprzęt może być przypisany członkowi. Aplikacja pokazuje wyposażenie posiadane i wypożyczone oraz braki wynikające z listy wymaganego wyposażenia. Wymagalność i wypożyczenie nie są stanami technicznymi sprzętu.
+
+### 6.5. Pojazdy i skrytki
+
+- ewidencja pojazdów, nazw i numerów rejestracyjnych,
+- definiowanie skrytek pojazdu,
+- przypisywanie sprzętu do pojazdu lub określonej skrytki,
+- przeglądanie listy wymaganego wyposażenia pojazdu,
+- przenoszenie sprzętu z zachowaniem spójności aktualnego przypisania.
+
+Pojedynczy ewidencjonowany element sprzętu nie może być jednocześnie przypisany do różnych pojazdów ani do pojazdu i członka. Oczekiwane wyposażenie pojazdu należy odróżnić od aktualnej lokalizacji sprzętu, aby możliwe było wykrywanie braków.
+
+### 6.6. Inwentaryzacja wyposażenia pojazdu
+
+- rozpoczęcie kontroli wybranego pojazdu,
+- utworzenie listy kontrolnej na podstawie wymaganego wyposażenia,
+- weryfikacja sprzętu ręcznie lub poprzez skanowanie kodów QR,
+- oznaczanie obecności, braków oraz stanu technicznego,
+- zapis notatek, osoby kontrolującej i daty kontroli,
+- zatwierdzenie inwentaryzacji i podsumowanie braków oraz usterek,
+- historia zakończonych inwentaryzacji i raport PDF.
+
+Proponowane statusy inwentaryzacji: `DRAFT` (w trakcie) i `COMPLETED` (zakończona). Każda pozycja rozróżnia wynik sprawdzenia obecności od stanu technicznego sprzętu. Pozycja może być niezweryfikowana, obecna lub brakująca; dla obecnego sprzętu zapisywany jest również stwierdzony stan techniczny.
+
+Zatwierdzenie wymaga sprawdzenia wszystkich pozycji. Zakończenie kontroli, aktualizacja wynikających z niej zmian stanu sprzętu i zapis historii następują w jednej transakcji. Zakończona inwentaryzacja przechowuje historyczny obraz listy kontrolnej i nie jest nadpisywana przez późniejsze zmiany wyposażenia pojazdu. Ponowienie żądania nie może utworzyć kolejnego kompletu wpisów historii dla tej samej kontroli.
+
+### 6.7. Wyjazdy i zdarzenia (zakres uzupełniający)
+
+- ręczne dodawanie i aktualizowanie wpisów dotyczących wyjazdów,
+- ewidencja daty, typu, adresu, opisu i autora wpisu,
+- sortowanie i paginacja historii zdarzeń,
+- typy zdarzeń: pożar (`P`), miejscowe zagrożenie (`MZ`) oraz inne zdarzenia,
+- prezentacja miejsca zdarzenia na mapie, jeśli dostępne są współrzędne,
+- możliwość powiązania wykorzystanego sprzętu z wyjazdem.
+
+Współrzędne są przechowywane w postaci dziesiętnej. Brak lokalizacji nie uniemożliwia zapisania zdarzenia. Moduł nie realizuje alarmowania ani automatycznego pobierania zgłoszeń z zewnętrznych systemów.
+
+### 6.8. Zbiórki, ćwiczenia i obecności (zakres uzupełniający)
+
+- tworzenie zbiórek i ćwiczeń z tematem, datą i prowadzącym,
+- przypisywanie uczestników,
+- zaznaczanie i aktualizowanie obecności przez uprawnioną osobę,
+- prezentacja liczby uczestników i frekwencji,
+- przeglądanie historii spotkań i obecności,
+- generowanie prostych raportów obecności.
+
+Dla danej pary spotkanie–członek istnieje maksymalnie jeden wpis obecności. Nie przewiduje się punktacji, wag, rankingów ani oddzielnego modułu treningowego.
+
+### 6.9. Raporty PDF
+
+Raporty generowane są po stronie backendu na podstawie danych dostępnych dla uwierzytelnionego użytkownika.
+
+Raporty podstawowe:
+
+- terminy badań, szkoleń i uprawnień,
+- karta i historia sprzętu,
+- wynik inwentaryzacji pojazdu wraz z listą braków i uszkodzeń.
+
+Raporty uzupełniające, po wdrożeniu odpowiednich funkcji:
+
+- obecności na zbiórkach i ćwiczeniach,
+- wyposażenie osobiste członka.
+
+Raport zawiera tytuł, nazwę jednostki, datę wygenerowania, zakres danych, tabelę wyników oraz podsumowanie. Aplikacja umożliwia pobranie i udostępnienie dokumentu. Raporty zawierające dane osobowe wymagają odpowiednich uprawnień, a ich wygenerowanie jest rejestrowane w dzienniku audytowym.
+
+W MVP plik może być generowany na żądanie i zwracany bezpośrednio jako PDF. Osobne archiwum wygenerowanych plików nie jest wymagane, ponieważ źródłowe dane historyczne są przechowywane w systemie.
+
+### 6.10. Panel główny i alerty
+
+- podstawowe statystyki jednostki,
+- liczba aktywnych członków OSP i MDP,
+- zbliżające się i przeterminowane badania, szkolenia oraz uprawnienia,
+- sprzęt uszkodzony lub wymagający kontroli,
+- braki wykazane w ostatnich zakończonych inwentaryzacjach,
+- skróty do najważniejszych modułów,
+- statystyki wyjazdów i zbiórek po wdrożeniu tych funkcji.
+
+Dane panelu głównego przygotowywane są po stronie API z uwzględnieniem uprawnień użytkownika. Alerty w MVP są widoczne w aplikacji; nie wymagają powiadomień push ani osobnego systemu harmonogramowania.
+
+### 6.11. Dziennik audytowy
+
+Dziennik audytowy rejestruje istotne operacje administracyjne, m.in. zmiany ról, kont, terminów, stanu sprzętu, zatwierdzanie inwentaryzacji i generowanie raportów.
+
+Wpis obejmuje czas, identyfikator wykonawcy, jednostkę, typ operacji oraz identyfikator zasobu. Nie zapisuje haseł, tokenów ani pełnych kopii wrażliwych danych. Użytkownicy nie mogą modyfikować wpisów audytowych przez API.
+
+Historia sprzętu opisuje zdarzenia biznesowe dotyczące wyposażenia, natomiast dziennik audytowy dokumentuje działania użytkowników systemu. Są to odrębne odpowiedzialności.
 
 ## 7. Wymagania funkcjonalne
 
-| ID | Wymaganie | Priorytet |
+Identyfikatory są nadane na nowo po ograniczeniu zakresu pierwotnej specyfikacji. Wymagania oznaczone jako podstawowe składają się na MVP, a uzupełniające są realizowane po jego ukończeniu.
+
+| ID | Wymaganie | Zakres |
 | --- | --- | --- |
-| F01 | Administrator może dodać termin badania, szkolenia lub uprawnienia członka. | Wysoki |
-| F02 | Aplikacja wyświetla status terminu: aktualny, kończący się lub przeterminowany. | Wysoki |
-| F03 | Użytkownik może sprawdzić terminy przypisane do konkretnego członka. | Wysoki |
-| F04 | Panel główny prezentuje najważniejsze terminy wymagające uwagi. | Wysoki |
-| F05 | Użytkownik może wygenerować raport PDF. | Wysoki |
-| F06 | Użytkownik może wybrać typ raportu, np. obecność, aktywność, sprzęt, inwentaryzacja lub terminy. | Wysoki |
-| F07 | Raport PDF zawiera podstawowe dane, datę wygenerowania oraz podsumowanie. | Średni |
-| F08 | Użytkownik może zeskanować kod QR przypisany do sprzętu. | Wysoki |
-| F09 | Po zeskanowaniu kodu QR aplikacja otwiera kartę sprzętu. | Wysoki |
-| F10 | Karta sprzętu pokazuje historię serwisową i historię użycia. | Wysoki |
-| F11 | Użytkownik może zapisać stan sprzętu po użyciu. | Wysoki |
-| F12 | Administrator może przeprowadzić inwentaryzację sprzętu na wozie. | Wysoki |
-| F13 | Aplikacja pozwala oznaczać sprzęt jako obecny, brakujący lub wymagający kontroli. | Wysoki |
-| F14 | Aplikacja zapisuje historię inwentaryzacji pojazdu. | Wysoki |
-| F15 | Użytkownik może wygenerować raport PDF z inwentaryzacji pojazdu. | Średni |
-| F16 | Użytkownik może założyć konto. | Wysoki |
-| F17 | Użytkownik może zalogować się do aplikacji. | Wysoki |
-| F18 | Aplikacja zapisuje token autoryzacyjny. | Wysoki |
-| F19 | Aplikacja pobiera dane aktualnego użytkownika. | Wysoki |
-| F20 | Użytkownik widzi panel główny ze statystykami jednostki. | Wysoki |
-| F21 | Użytkownik może przeglądać historię alarmów. | Wysoki |
-| F22 | Użytkownik może rozwinąć alarm i zobaczyć szczegóły. | Wysoki |
-| F23 | Aplikacja wyświetla lokalizację alarmu na mapie, jeśli posiada współrzędne. | Średni |
-| F24 | Administrator lub opiekun może utworzyć zbiórkę. | Wysoki |
-| F25 | Administrator lub opiekun może edytować listę obecności. | Wysoki |
-| F26 | Aplikacja wyświetla ranking obecności. | Średni |
-| F27 | Aplikacja wyświetla ranking aktywności. | Średni |
-| F28 | Użytkownik może przeglądać listę członków. | Wysoki |
-| F29 | Użytkownik może otworzyć profil członka. | Wysoki |
-| F30 | Użytkownik może przeglądać wyposażenie członka. | Wysoki |
-| F31 | Administrator lub opiekun może aktualizować zawartość szafki. | Wysoki |
-| F32 | Aplikacja rozróżnia wyposażenie wymagane, opcjonalne i wypożyczone. | Średni |
-| F33 | Użytkownik może otwierać materiały szkoleniowe. | Średni |
-| F34 | Aplikacja pokazuje komunikaty sukcesu i błędu. | Wysoki |
-| F35 | Widoczność funkcji zależy od roli użytkownika. | Wysoki |
+| F01 | Użytkownik może zalogować się, odświeżyć sesję i wylogować się. | Podstawowy |
+| F02 | Administrator może tworzyć, blokować i aktualizować konta oraz przypisywać role. | Podstawowy |
+| F03 | API ogranicza dostęp do operacji i danych na podstawie roli, jednostki i zakresu użytkownika. | Podstawowy |
+| F04 | Administrator może prowadzić ewidencję członków OSP i MDP. | Podstawowy |
+| F05 | Użytkownik może przeglądać profile członków w zakresie swoich uprawnień. | Podstawowy |
+| F06 | Administrator może dodawać, aktualizować i odnawiać wpisy badań, szkoleń i uprawnień. | Podstawowy |
+| F07 | System wylicza status ważności wpisu na podstawie jego daty ważności. | Podstawowy |
+| F08 | Użytkownik może filtrować dostępne terminy według członka, typu i statusu. | Podstawowy |
+| F09 | Administrator może prowadzić ewidencję sprzętu i przypisywać unikalne kody QR. | Podstawowy |
+| F10 | Użytkownik może zeskanować kod QR i otworzyć dostępną kartę sprzętu. | Podstawowy |
+| F11 | Uprawniony użytkownik może przeglądać historię użycia, kontroli, napraw i serwisu sprzętu. | Podstawowy |
+| F12 | Administrator może zarejestrować zdarzenie dotyczące sprzętu, a zmiana stanu jest zapisywana razem z historią. | Podstawowy |
+| F13 | Administrator może prowadzić ewidencję pojazdów i skrytek oraz przypisywać wyposażenie. | Podstawowy |
+| F14 | Administrator może rozpocząć inwentaryzację pojazdu i zweryfikować oczekiwane wyposażenie. | Podstawowy |
+| F15 | Administrator może zatwierdzić kontrolę po sprawdzeniu wszystkich pozycji. | Podstawowy |
+| F16 | System przechowuje historyczne wyniki inwentaryzacji niezależnie od późniejszych zmian wyposażenia. | Podstawowy |
+| F17 | Uprawniony użytkownik może wygenerować i pobrać raport PDF z terminów, historii sprzętu lub inwentaryzacji. | Podstawowy |
+| F18 | Panel główny prezentuje dostępne statystyki, terminy i braki sprzętowe. | Podstawowy |
+| F19 | System rejestruje istotne operacje administracyjne w dzienniku audytowym. | Podstawowy |
+| F20 | Aplikacja informuje o błędach oraz wynikach operacji zapisu. | Podstawowy |
+| F21 | Administrator może ewidencjonować wyjazdy i powiązany z nimi sprzęt. | Uzupełniający |
+| F22 | Użytkownik może przeglądać dostępne zdarzenia i ich lokalizację na mapie. | Uzupełniający |
+| F23 | Administrator lub uprawniony opiekun może tworzyć zbiórki i ćwiczenia oraz prowadzić listy obecności. | Uzupełniający |
+| F24 | Użytkownik może przeglądać dostępne dane o obecnościach. | Uzupełniający |
+| F25 | Uprawniony użytkownik może ewidencjonować wyposażenie osobiste, wypożyczenia i braki członka. | Uzupełniający |
+| F26 | Uprawniony użytkownik może generować raporty obecności i wyposażenia osobistego. | Uzupełniający |
 
 ## 8. Wymagania niefunkcjonalne
 
-### 8.1. Użyteczność
-
-Aplikacja powinna być prosta w obsłudze i czytelna również dla osób, które nie korzystają na co dzień z rozbudowanych systemów informatycznych. Najczęściej używane funkcje powinny być dostępne z poziomu głównej nawigacji lub modułu aktywności.
-
-### 8.2. Responsywność
-
-Interfejs powinien poprawnie działać na różnych rozmiarach ekranów telefonów. Elementy dotykowe powinny mieć odpowiednią wielkość, a tekst nie powinien wychodzić poza karty i przyciski.
-
-### 8.3. Bezpieczeństwo
-
-Dostęp do API powinien być chroniony tokenem JWT. Aplikacja powinna pobierać i modyfikować dane tylko po poprawnym uwierzytelnieniu użytkownika. Funkcje administracyjne powinny być ograniczone do odpowiednich ról.
-
-### 8.4. Wydajność
-
-Listy danych, takie jak alarmy, członkowie, terminy, wyposażenie czy historia użycia sprzętu, powinny być pobierane w sposób kontrolowany. W przypadku długich list należy stosować paginację, filtrowanie lub ładowanie kolejnych danych podczas przewijania.
-
-### 8.5. Odporność na błędy
-
-Aplikacja powinna obsługiwać sytuacje, w których API nie zwróci danych, użytkownik nie ma szafki, alarm nie posiada współrzędnych, sprzęt nie ma kodu QR, pojazd nie ma przypisanego wyposażenia lub wystąpi błąd połączenia.
-
-### 8.6. Spójność danych
-
-Dane o sprzęcie, pojazdach, użyciu, serwisie i inwentaryzacji powinny być powiązane w taki sposób, aby użytkownik mógł prześledzić historię danego elementu. Zmiana statusu sprzętu powinna być zapisywana w historii.
-
-### 8.7. Czytelność dokumentów
-
-Raporty PDF powinny być generowane w przejrzystej formie. Dokument powinien zawierać tytuł, datę wygenerowania, zakres danych, tabelę wyników i krótkie podsumowanie.
+| ID | Obszar | Wymaganie |
+| --- | --- | --- |
+| NF01 | Użyteczność | Interfejs powinien być prosty, czytelny i dostosowany do użytkowania na telefonie. |
+| NF02 | Responsywność | Ekrany powinny działać na różnych rozmiarach urządzeń, uwzględniając klawiaturę, obszary bezpieczne oraz czytelne elementy dotykowe. |
+| NF03 | Uwierzytelnianie | Hasła są przechowywane wyłącznie w postaci bezpiecznych skrótów. API korzysta z krótkotrwałych tokenów dostępowych JWT i mechanizmu odnawialnych sesji. |
+| NF04 | Autoryzacja | Każdy chroniony endpoint weryfikuje uprawnienia oraz dostęp do konkretnego zasobu. Ukrycie przycisku w aplikacji nie zastępuje kontroli po stronie API. |
+| NF05 | Ochrona danych | Dane członków, w tym osób niepełnoletnich i informacje o ważności badań, są ograniczone do niezbędnego zakresu. Należy ustalić zasady dostępu, retencji, archiwizacji i podstawę przetwarzania przed użyciem rzeczywistych danych. |
+| NF06 | Spójność | Operacje zmieniające stan sprzętu, jego historię lub wynik inwentaryzacji wykorzystują transakcje oraz ograniczenia integralności bazy. |
+| NF07 | Wydajność | Listy mogą być filtrowane, sortowane i stronicowane po stronie backendu. Zakres odpowiedzi jest ograniczony do danych potrzebnych danemu ekranowi. |
+| NF08 | Odporność na błędy | Aplikacja obsługuje brak połączenia, brak danych, wygasłe sesje i nieudane operacje. Nie potwierdza zapisu, dopóki API go nie zatwierdzi. |
+| NF09 | Raporty | Dokumenty PDF są czytelne, zawierają zakres danych i datę wygenerowania oraz poprawnie wyświetlają polskie znaki. |
+| NF10 | Utrzymanie | Kod jest podzielony na moduły domenowe; zmiany schematu bazy są realizowane za pomocą migracji. |
+| NF11 | Testowalność | Reguły biznesowe, uprawnienia i krytyczne procesy zapisu podlegają automatycznym testom. |
+| NF12 | Komunikacja | Środowisko produkcyjne korzysta z HTTPS; dane uwierzytelniające nie są umieszczane w publicznej konfiguracji aplikacji. |
+| NF13 | Odtwarzanie danych | Baza danych powinna podlegać regularnym kopiom zapasowym; przed wdrożeniem produkcyjnym należy zweryfikować możliwość ich odtworzenia. |
 
 ## 9. Technologie
 
-### 9.1. Frontend mobilny
+### 9.1. Backend
 
-- React Native,
-- Expo,
-- TypeScript,
-- Expo Router,
-- React Native Safe Area Context,
-- React Native Maps,
-- React Native Reanimated Carousel,
-- Expo Linear Gradient,
-- Expo Notifications,
-- React Native UI Datepicker,
-- React Native Picker,
-- MaterialCommunityIcons.
+- NestJS i TypeScript,
+- REST API oraz dokumentacja OpenAPI/Swagger,
+- PostgreSQL jako relacyjna baza danych,
+- TypeORM do mapowania encji, zapytań, migracji i transakcji,
+- `class-validator` i `class-transformer` do walidacji kontraktów wejściowych,
+- uwierzytelnianie JWT oraz mechanizm sesji odnawialnych,
+- biblioteka generowania PDF, wybrana na etapie implementacji raportów,
+- Jest i Supertest do testów backendu.
 
-### 9.2. Backend i API
+Strapi nie stanowi części architektury. Backend odpowiada za reguły biznesowe, autoryzację, dostęp do danych, agregację statystyk i generowanie raportów.
 
-Aplikacja komunikuje się z backendem za pomocą REST API. Backend odpowiada za uwierzytelnianie, przechowywanie danych użytkowników, alarmów, zbiórek, aktywności, wyposażenia, szafek, terminów, raportów, pojazdów, historii sprzętu i inwentaryzacji.
+### 9.2. Aplikacja mobilna
 
-Przykładowe endpointy:
+- React Native, Expo i TypeScript,
+- Expo Router do nawigacji,
+- Expo Camera do skanowania kodów QR,
+- Expo SecureStore do bezpiecznego przechowywania danych sesji,
+- Expo FileSystem i Expo Sharing do pobierania i udostępniania raportów,
+- React Native Maps w przypadku realizacji modułu zdarzeń.
 
-```text
-POST /auth/local
-POST /auth/local/register
-GET  /users/me?populate=*
-GET  /users?populate=*
-GET  /alarms
-GET  /meets?populate=*
-POST /meets
-PUT  /meets/:documentId
-GET  /activities?populate=*
-GET  /items?populate=*
-GET  /lockers/:documentId?populate=*
-PUT  /lockers/:documentId
-GET  /terms?populate=*
-POST /terms
-PUT  /terms/:documentId
-GET  /equipment/:documentId?populate=*
-POST /equipment-history
-GET  /vehicles?populate=*
-POST /vehicle-inventories
-GET  /reports
-POST /reports/pdf
+Pozostałe biblioteki UI zostaną dobrane podczas implementacji. Aplikacja nie łączy się bezpośrednio z bazą danych.
+
+### 9.3. Środowisko i repozytorium
+
+- pnpm workspaces i monorepo,
+- Docker Compose do lokalnego środowiska backendu i bazy danych,
+- kontener developerski Expo, jeśli przewidziany w konfiguracji projektu; testy na fizycznym urządzeniu lub emulatorze,
+- Git do kontroli wersji,
+- automatyzacja testów, lintowania i kontroli typów w CI.
+
+Redis nie jest wymagany w MVP. Może zostać dodany, gdy pojawi się uzasadniona potrzeba kolejek, cache lub dodatkowych mechanizmów sesji. Dystrybucja mobilna jest niezależna od wdrożenia backendu; może korzystać z Expo EAS Build. Dokładne wersje bibliotek będą ustalone w plikach pakietów i lockfile.
+
+## 10. Architektura systemu
+
+System wykorzystuje modularny monolit. Backend jest jedną aplikacją NestJS podzieloną na moduły odpowiadające za poszczególne obszary domenowe. Moduły udostępniają określone operacje i nie powinny modyfikować cudzych danych z pominięciem reguł biznesowych.
+
+```mermaid
+flowchart TD
+    Mobile["Aplikacja mobilna — React Native / Expo"]
+    Web["Panel WWW — opcjonalny"]
+    API["NestJS — REST API"]
+    Modules["Moduły domenowe i kontrola dostępu"]
+    DB[("PostgreSQL")]
+    Mobile -->|HTTPS / JWT| API
+    Web -.->|HTTPS / JWT| API
+    API --> Modules
+    Modules -->|TypeORM| DB
 ```
 
-### 9.3. Autoryzacja
-
-System wykorzystuje token JWT. Token jest dołączany do zapytań API w nagłówku:
+### 10.1. Struktura repozytorium
 
 ```text
-Authorization: Bearer <token>
+igneris/
+├── apps/
+│   ├── server/                 # API NestJS
+│   └── mobile/                 # Aplikacja Expo
+├── packages/
+│   ├── contracts/              # DTO i kontrakty API
+│   └── shared/                 # Wspólne typy, stałe i funkcje
+├── docs/                       # SRS, decyzje architektoniczne, testy
+├── .gitea/                     # Konfiguracja CI, jeśli repozytorium używa Gitei
+├── AGENTS.md
+├── README.md
+├── compose.yml
+├── package.json
+├── pnpm-lock.yaml
+└── pnpm-workspace.yaml
 ```
 
-## 10. Model danych
+Pakiety współdzielone nie zawierają encji TypeORM, serwisów NestJS ani kodu zależnego od środowiska serwerowego. Kontrakty używane przez aplikację mobilną muszą być zgodne z jej środowiskiem wykonawczym. Ewentualny `apps/panel/` zostanie dodany dopiero w przyszłości.
 
-### 10.1. User
-
-Reprezentuje użytkownika aplikacji.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `username`,
-- `email`,
-- `name`,
-- `surname`,
-- `birthday`,
-- `join`,
-- `role`,
-- `group`,
-- `locker`,
-- `terms`.
-
-### 10.2. Role
-
-Określa poziom dostępu użytkownika.
-
-Przykładowe role:
-
-- `Admin`,
-- `Opiekun`,
-- `Członek`.
-
-### 10.3. Term
-
-Reprezentuje termin badania, szkolenia, uprawnienia lub dokumentu.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `user`,
-- `type`,
-- `name`,
-- `issueDate`,
-- `validUntil`,
-- `status`,
-- `notes`.
-
-### 10.4. Report
-
-Reprezentuje wygenerowany raport PDF.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `type`,
-- `createdAt`,
-- `createdBy`,
-- `dateFrom`,
-- `dateTo`,
-- `fileUrl`,
-- `summary`.
-
-### 10.5. Equipment
-
-Reprezentuje element wyposażenia jednostki.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `name`,
-- `category`,
-- `qrCode`,
-- `status`,
-- `location`,
-- `vehicle`,
-- `locker`,
-- `lastUsedAt`,
-- `lastServiceAt`,
-- `history`.
-
-### 10.6. EquipmentHistory
-
-Reprezentuje wpis historii sprzętu.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `equipment`,
-- `type`,
-- `date`,
-- `relatedAlarm`,
-- `responsibleUser`,
-- `conditionBefore`,
-- `conditionAfter`,
-- `description`.
-
-### 10.7. Vehicle
-
-Reprezentuje pojazd jednostki.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `name`,
-- `registrationNumber`,
-- `equipment`,
-- `compartments`,
-- `inventories`.
-
-### 10.8. VehicleInventory
-
-Reprezentuje inwentaryzację sprzętu na wozie.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `vehicle`,
-- `date`,
-- `checkedBy`,
-- `items`,
-- `missingItems`,
-- `damagedItems`,
-- `notes`,
-- `report`.
-
-### 10.9. Alarm
-
-Reprezentuje alarm, wyjazd lub zgłoszenie.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `date`,
-- `type`,
-- `address`,
-- `description`,
-- `author`,
-- `coords`,
-- `usedEquipment`.
-
-### 10.10. Meet
-
-Reprezentuje zbiórkę lub spotkanie.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `title`,
-- `date`,
-- `members`,
-- `leadings`.
-
-### 10.11. Item
-
-Reprezentuje element wyposażenia wykorzystywany w szafce członka.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `name`,
-- `required`.
-
-### 10.12. Locker
-
-Reprezentuje szafkę członka.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `items`,
-- `rentals`.
-
-### 10.13. Activity
-
-Reprezentuje aktywność punktową członka.
-
-Przykładowe pola:
-
-- `id`,
-- `documentId`,
-- `member`,
-- `points`,
-- `weight`.
-
-## 11. Architektura aplikacji
-
-Aplikacja została podzielona na ekrany, komponenty oraz serwisy.
-
-Przykładowy podział:
+### 10.2. Moduły backendu
 
 ```text
-src/
-├── app/
-│   └── screens/
-│       ├── DashboardScreen.tsx
-│       ├── AlarmsScreen.tsx
-│       ├── AttendanceScreen.tsx
-│       ├── LearningScreen.tsx
-│       ├── ReportsScreen.tsx
-│       ├── QrScannerScreen.tsx
-│       ├── VehicleInventoryScreen.tsx
-│       └── TrainingScreen.tsx
-├── components/
-│   ├── Alarm.tsx
-│   ├── BottomNavigation.tsx
-│   ├── CreateMeet.tsx
-│   ├── EquipmentCard.tsx
-│   ├── EquipmentHistory.tsx
-│   ├── Leader.tsx
-│   ├── Locker.tsx
-│   ├── Member.tsx
-│   ├── Members.tsx
-│   ├── MeetsHistory.tsx
-│   ├── Participant.tsx
-│   ├── Points.tsx
-│   ├── TermCard.tsx
-│   ├── Toast.tsx
-│   └── VehicleInventoryItem.tsx
-├── contexts/
-│   └── AuthContext.tsx
-├── services/
-│   ├── Auth.ts
-│   ├── Reports.ts
-│   └── QrScanner.ts
+apps/server/src/
+├── modules/
+│   ├── authentication/
+│   ├── users/
+│   ├── departments/
+│   ├── members/
+│   ├── qualifications/
+│   ├── equipment/
+│   ├── vehicles/
+│   ├── inventories/
+│   ├── incidents/              # Zakres uzupełniający
+│   ├── meetings/               # Zakres uzupełniający
+│   ├── reports/
+│   ├── dashboard/
+│   └── audit/
+├── common/
+├── config/
+├── database/
+│   └── migrations/
+├── app.module.ts
+└── main.ts
+```
+
+`equipment` obejmuje historię sprzętu, kody QR i wyposażenie osobiste. `meetings` obejmuje spotkania, ćwiczenia i obecności. `dashboard` odpowiada za agregacje i alerty. Nie tworzy się osobnych modułów backendowych dla każdej karty lub ekranu aplikacji.
+
+Wewnątrz modułów kontrolery obsługują komunikację HTTP, serwisy realizują operacje i reguły biznesowe, DTO definiują kontrakty wejścia i wyjścia, a encje i repozytoria odpowiadają za trwałość danych. Podział na dodatkowe warstwy jest wprowadzany wyłącznie wtedy, gdy uzasadnia go złożoność modułu.
+
+### 10.3. Struktura aplikacji mobilnej
+
+```text
+apps/mobile/
+├── app/                        # Trasy Expo Router
+│   ├── (auth)/
+│   ├── (app)/
+│   └── _layout.tsx
+├── src/
+│   ├── modules/
+│   │   ├── authentication/
+│   │   ├── dashboard/
+│   │   ├── members/
+│   │   ├── qualifications/
+│   │   ├── equipment/
+│   │   ├── vehicles/
+│   │   ├── inventories/
+│   │   ├── reports/
+│   │   ├── incidents/          # Zakres uzupełniający
+│   │   └── meetings/           # Zakres uzupełniający
+│   ├── components/
+│   ├── lib/
+│   └── theme/
 └── assets/
-    ├── icons/
-    └── logo.png
 ```
 
-## 12. Nawigacja
+Trasy Expo Router odpowiadają za nawigację. Ekrany, formularze i logika klienta są grupowane według modułów funkcjonalnych. Wspólny klient API obsługuje uwierzytelnianie, odpowiedzi błędów i odświeżanie sesji. Aplikacja mobilna wykonuje walidację na potrzeby UX, ale ostateczna walidacja i autoryzacja odbywają się na serwerze.
 
-Aplikacja wykorzystuje dolną nawigację, która prowadzi do pięciu głównych obszarów:
+## 11. API
 
-| Zakładka | Ekran | Opis |
+API korzysta z JSON, kodów statusu HTTP i wersjonowanej ścieżki bazowej `/api/v1`. Poniższe endpointy są propozycją kontraktu, nie wykazem już zaimplementowanych tras. Szczegóły zostaną dopracowane podczas przygotowania SRS i implementacji.
+
+| Metoda | Endpoint | Przeznaczenie |
 | --- | --- | --- |
-| Start | DashboardScreen | Panel główny i statystyki |
-| Wyjazdy | AlarmsScreen | Lista alarmów i wyjazdów |
-| Aktywność | AttendanceScreen | Zbiórki, członkowie, obecności i wyposażenie |
-| Nauka | LearningScreen | Przestrzeń na moduł edukacyjny, terminy i wiedzę |
-| Trening | TrainingScreen | Materiały szkoleniowe |
+| POST | `/auth/login` | Rozpoczęcie sesji |
+| POST | `/auth/refresh` | Odnowienie sesji |
+| POST | `/auth/logout` | Zakończenie sesji |
+| GET | `/users/me` | Dane zalogowanego użytkownika |
+| GET, POST | `/users` | Lista i tworzenie kont |
+| PATCH | `/users/:id` | Aktualizacja konta lub roli |
+| GET | `/departments/current` | Dane bieżącej jednostki |
+| GET, POST | `/members` | Lista i tworzenie członków |
+| GET, PATCH | `/members/:id` | Szczegóły i aktualizacja członka |
+| GET | `/qualifications` | Lista terminów z filtrami |
+| GET, POST | `/members/:id/qualifications` | Terminy członka i dodawanie wpisów |
+| PATCH | `/qualifications/:id` | Aktualizacja wpisu |
+| POST | `/qualifications/:id/renew` | Odnowienie z zachowaniem historii |
+| GET, POST | `/equipment` | Lista i dodawanie sprzętu |
+| GET, PATCH | `/equipment/:id` | Karta i aktualizacja danych sprzętu |
+| GET | `/equipment/qr/:code` | Wyszukanie sprzętu na podstawie QR |
+| GET, POST | `/equipment/:id/history` | Historia oraz zapis zdarzenia dotyczącego sprzętu |
+| GET, POST | `/vehicles` | Lista i dodawanie pojazdów |
+| GET, PATCH | `/vehicles/:id` | Szczegóły i aktualizacja pojazdu |
+| GET, POST | `/vehicles/:id/compartments` | Skrytki pojazdu |
+| GET, PUT | `/vehicles/:id/requirements` | Wymagane wyposażenie pojazdu |
+| PUT | `/equipment/:id/assignment` | Zmiana przypisania sprzętu |
+| GET, POST | `/vehicles/:id/inventories` | Historia i rozpoczęcie inwentaryzacji |
+| GET | `/inventories/:id` | Szczegóły inwentaryzacji |
+| PATCH | `/inventories/:id/items/:itemId` | Zapis wyniku sprawdzenia pozycji |
+| POST | `/inventories/:id/complete` | Zatwierdzenie inwentaryzacji |
+| POST | `/reports/pdf` | Wygenerowanie i zwrócenie raportu PDF |
+| GET | `/dashboard` | Statystyki i alerty |
+| GET | `/audit-logs` | Dostęp do dziennika audytowego |
+| GET, POST | `/incidents` | Historia i dodawanie wyjazdów (uzupełniający) |
+| GET, PATCH | `/incidents/:id` | Szczegóły zdarzenia (uzupełniający) |
+| GET, POST | `/meetings` | Lista i tworzenie spotkań (uzupełniający) |
+| GET, PATCH | `/meetings/:id` | Szczegóły spotkania (uzupełniający) |
+| GET, PUT | `/meetings/:id/attendance` | Lista i zapis obecności (uzupełniający) |
+| GET | `/members/:id/equipment` | Wyposażenie osobiste (uzupełniający) |
 
-## 13. Interfejs użytkownika
+Chronione endpointy wymagają nagłówka:
 
-Warstwa wizualna aplikacji została zaprojektowana w minimalistycznym stylu. Główne założenia:
-
-- jasne tło aplikacji,
-- białe karty z delikatnymi obramowaniami,
-- czerwony kolor jako główny akcent,
-- zaokrąglone elementy,
-- czytelne ikony,
-- ograniczona liczba elementów na ekranie,
-- duże obszary dotykowe,
-- spójna dolna nawigacja,
-- komunikaty typu toast dla akcji zakończonych sukcesem lub błędem.
-
-Podstawowa kolorystyka:
-
-```text
-Tło aplikacji:        #EEF0FA
-Tekst główny:         #26313D
-Tekst pomocniczy:     #7A8491
-Kolor główny:         #B8001D
-Kolor akcentu:        #D90822
-Tło kart:             #FFFFFF
-Obramowanie kart:     #E3E7EF
-Delikatny czerwony:   #F8DDE1
+```http
+Authorization: Bearer <access_token>
 ```
 
-## 14. Obsługa błędów
+Przykładowe filtrowanie:
 
-Aplikacja powinna obsługiwać najczęstsze sytuacje błędne:
+```http
+GET /api/v1/qualifications?status=EXPIRING&page=1&limit=20
+GET /api/v1/equipment?status=DAMAGED&page=1&limit=20
+```
 
-- niepoprawne dane logowania,
-- brak połączenia z API,
-- brak danych w odpowiedzi API,
-- brak alarmów,
-- brak spotkań,
-- brak członków,
-- brak szafki użytkownika,
-- brak współrzędnych alarmu,
-- brak przypisanego kodu QR,
-- brak sprzętu przypisanego do pojazdu,
-- błąd odczytu kodu QR,
-- błąd zapisu inwentaryzacji,
-- błąd wygenerowania raportu PDF,
-- błąd zapisu obecności,
-- błąd aktualizacji wyposażenia.
+Kontrakty API wykorzystują jawnie zdefiniowane DTO zamiast automatycznego udostępniania relacji przez `populate=*`. API zwraca jednoznaczne błędy walidacji i błędy domenowe oraz odpowiednie statusy HTTP, m.in. `400`, `401`, `403`, `404` i `409`. Szczegóły błędów nie mogą ujawniać sekretów ani istnienia niedostępnych zasobów. Odpowiedź raportu PDF korzysta z typu `application/pdf`, a nie z opakowania JSON.
 
-Komunikaty powinny być krótkie i zrozumiałe, np.:
+## 12. Model danych
 
-- `Zapisano listę obecności`,
-- `Błąd podczas zapisywania listy obecności`,
-- `Zaktualizowano szafkę`,
-- `Ten członek nie ma przypisanej szafki`,
-- `Nie znaleziono sprzętu dla tego kodu QR`,
-- `Zapisano inwentaryzację pojazdu`,
-- `Wygenerowano raport PDF`,
-- `Nie udało się połączyć z serwerem`.
+Model relacyjny wykorzystuje pojedyncze identyfikatory `id` typu UUID. Nie stosuje dodatkowego `documentId` charakterystycznego dla Strapi. Poniższe encje i pola przedstawiają model koncepcyjny, a nie gotowy schemat migracji.
 
-## 15. Przykładowe scenariusze użycia
+### 12.1. Encje podstawowe
 
-### 15.1. Sprawdzenie terminu badania lub szkolenia
+| Encja | Odpowiedzialność | Przykładowe pola (poza `id`) |
+| --- | --- | --- |
+| `Department` | Jednostka OSP | `name`, `address` |
+| `User` | Konto aplikacyjne | `departmentId`, `memberId` (opcjonalne), `email`, `passwordHash`, `role`, `status` |
+| `Session` | Odnawialna sesja użytkownika | `userId`, `refreshTokenHash`, `expiresAt`, `revokedAt` |
+| `Member` | Profil członka jednostki | `departmentId`, `firstName`, `lastName`, `birthDate`, `joinedAt`, `membershipType`, `function`, `status` |
+| `MemberGroup` | Grupa organizacyjna | `departmentId`, `name` |
+| `GroupMembership` | Przynależność członka do grupy | `groupId`, `memberId` |
+| `GroupSupervisor` | Zakres dostępu opiekuna | `groupId`, `userId` |
+| `Qualification` | Badanie, szkolenie lub uprawnienie | `memberId`, `type`, `name`, `issuedAt`, `validUntil`, `supersedesId` (opcjonalne) |
+| `Equipment` | Ewidencjonowany element wyposażenia | `departmentId`, `name`, `category`, `qrCode`, `technicalStatus` |
+| `EquipmentAssignment` | Aktualna lokalizacja lub przypisanie sprzętu | `equipmentId`, `vehicleId`, `compartmentId`, `memberId`, `locationDescription` (zależnie od rodzaju przypisania) |
+| `EquipmentHistory` | Zdarzenie z historii technicznej | `equipmentId`, `type`, `occurredAt`, `recordedByUserId`, `responsibleMemberId` (opcjonalne), `conditionBefore`, `conditionAfter`, `description` |
+| `Vehicle` | Pojazd jednostki | `departmentId`, `name`, `registrationNumber` |
+| `VehicleCompartment` | Skrytka pojazdu | `vehicleId`, `name` |
+| `VehicleEquipmentRequirement` | Oczekiwany element wyposażenia pojazdu | `vehicleId`, `equipmentId`, `compartmentId` (opcjonalne) |
+| `VehicleInventory` | Kontrola pojazdu | `vehicleId`, `status`, `checkedByUserId`, `startedAt`, `completedAt`, `notes` |
+| `VehicleInventoryItem` | Wynik kontroli pojedynczej pozycji | `inventoryId`, `equipmentId`, `equipmentNameSnapshot`, `compartmentNameSnapshot`, `presenceStatus`, `observedCondition`, `notes` |
+| `AuditLog` | Zapis istotnej operacji w systemie | `departmentId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `occurredAt` |
 
-1. Administrator otwiera moduł terminarza.
-2. Wybiera członka albo filtruje listę według statusu.
-3. Aplikacja pokazuje badania, szkolenia i uprawnienia.
-4. Użytkownik sprawdza, które terminy są aktualne, kończące się lub przeterminowane.
-5. W razie potrzeby aktualizuje datę ważności.
+### 12.2. Encje uzupełniające
 
-### 15.2. Wygenerowanie raportu PDF
+| Encja | Odpowiedzialność | Przykładowe pola (poza `id`) |
+| --- | --- | --- |
+| `Incident` | Wyjazd lub zdarzenie | `departmentId`, `occurredAt`, `type`, `address`, `description`, `latitude`, `longitude`, `createdByUserId` |
+| `Meeting` | Zbiórka lub ćwiczenia | `departmentId`, `title`, `type`, `scheduledAt`, `leaderMemberId`, `createdByUserId` |
+| `Attendance` | Obecność członka na spotkaniu | `meetingId`, `memberId`, `status`, `updatedByUserId` |
+| `PersonalEquipmentRequirement` | Wymagany lub opcjonalny rodzaj wyposażenia osobistego | `departmentId`, `name`, `category`, `required` |
+| `EquipmentLoan` | Wypożyczenie elementu członkowi | `equipmentId`, `memberId`, `loanedAt`, `returnedAt` |
 
-1. Użytkownik przechodzi do modułu raportów.
-2. Wybiera typ raportu.
-3. Ustawia zakres dat lub wybiera konkretny obiekt, np. członka, pojazd albo sprzęt.
-4. Aplikacja pobiera dane z API.
-5. System generuje dokument PDF.
-6. Użytkownik może pobrać lub udostępnić raport.
+Po wdrożeniu modułów uzupełniających `EquipmentHistory` może zawierać opcjonalne powiązanie z `Incident` lub `Meeting`. Model wyposażenia osobistego wymaga także powiązania sprzętu z odpowiednim rodzajem wymaganego wyposażenia. Encje `Report`, `Locker` i `Activity` nie są wymagane w podstawowej wersji systemu: raporty są generowane na żądanie, przypisania osobiste stanowią część ewidencji sprzętu, a punktacja aktywności została usunięta.
 
-### 15.3. Skanowanie kodu QR sprzętu
+### 12.3. Główne relacje
 
-1. Użytkownik uruchamia skaner QR.
+```mermaid
+erDiagram
+    DEPARTMENT ||--o{ USER : posiada
+    DEPARTMENT ||--o{ MEMBER : ewidencjonuje
+    USER o|--o| MEMBER : powiazany_profil
+    DEPARTMENT ||--o{ MEMBER_GROUP : organizuje
+    MEMBER_GROUP ||--o{ GROUP_MEMBERSHIP : obejmuje
+    MEMBER ||--o{ GROUP_MEMBERSHIP : nalezy
+    MEMBER_GROUP ||--o{ GROUP_SUPERVISOR : ma
+    USER ||--o{ GROUP_SUPERVISOR : nadzoruje
+    USER ||--o{ SESSION : posiada
+    MEMBER ||--o{ QUALIFICATION : posiada
+    DEPARTMENT ||--o{ EQUIPMENT : ewidencjonuje
+    DEPARTMENT ||--o{ VEHICLE : posiada
+    EQUIPMENT ||--o| EQUIPMENT_ASSIGNMENT : przypisanie
+    VEHICLE o|--o{ EQUIPMENT_ASSIGNMENT : lokalizacja
+    MEMBER o|--o{ EQUIPMENT_ASSIGNMENT : wyposazenie_osobiste
+    EQUIPMENT ||--o{ EQUIPMENT_HISTORY : historia
+    VEHICLE ||--o{ VEHICLE_COMPARTMENT : zawiera
+    VEHICLE_COMPARTMENT o|--o{ EQUIPMENT_ASSIGNMENT : lokalizacja
+    VEHICLE ||--o{ VEHICLE_EQUIPMENT_REQUIREMENT : wymaga
+    EQUIPMENT ||--o{ VEHICLE_EQUIPMENT_REQUIREMENT : pozycja
+    VEHICLE ||--o{ VEHICLE_INVENTORY : kontrola
+    VEHICLE_INVENTORY ||--o{ VEHICLE_INVENTORY_ITEM : wyniki
+    EQUIPMENT ||--o{ VEHICLE_INVENTORY_ITEM : sprawdzenie
+    DEPARTMENT ||--o{ AUDIT_LOG : audyt
+    DEPARTMENT ||--o{ INCIDENT : rejestruje
+    DEPARTMENT ||--o{ MEETING : organizuje
+    MEETING ||--o{ ATTENDANCE : posiada
+    MEMBER ||--o{ ATTENDANCE : uczestniczy
+```
+
+Diagram przedstawia najważniejsze relacje; nie uwzględnia wszystkich kluczy obcych, pól audytowych ani szczegółów implementacyjnych wyposażenia osobistego.
+
+### 12.4. Reguły integralności
+
+- Adres e-mail konta jest unikalny po normalizacji; w MVP konto należy do jednej jednostki.
+- Powiązanie konta z profilem członka, jeżeli istnieje, jest unikalne i dotyczy tej samej jednostki.
+- Kod QR sprzętu jest unikalny w systemie.
+- Sprzęt posiada najwyżej jedno aktualne przypisanie; skrytka musi należeć do wskazanego pojazdu.
+- Wymagane wyposażenie pojazdu jest niezależne od aktualnego przypisania sprzętu. Dany element nie występuje wielokrotnie na liście wymaganego wyposażenia tego samego pojazdu.
+- Data ważności kwalifikacji nie może poprzedzać daty jej uzyskania.
+- Pozycje inwentaryzacji są unikalne w ramach kontroli, a jej zakończenie nie powoduje duplikowania historii.
+- Dane zakończonych inwentaryzacji i historii sprzętu nie są kasowane kaskadowo przy zwykłej dezaktywacji zasobu.
+- W module obecności para `meetingId` i `memberId` jest unikalna.
+- Powiązania między zasobami muszą dotyczyć tej samej jednostki.
+
+Ograniczenia unikalności i relacji są egzekwowane na poziomie bazy danych, a dodatkowe reguły biznesowe w serwisach backendu. Daty zdarzeń i audytu przechowuje się z uwzględnieniem strefy czasowej, a daty kalendarzowe (np. ważności badań) jako daty bez czasu. Dla MVP obowiązuje interpretacja terminów w strefie `Europe/Warsaw`.
+
+## 13. Nawigacja i interfejs użytkownika
+
+Proponowana dolna nawigacja aplikacji:
+
+| Zakładka | Zawartość |
+| --- | --- |
+| Start | Panel główny, statystyki i alerty |
+| Członkowie | Ewidencja członków, profile i terminy; dla członka własny profil |
+| Sprzęt | Lista sprzętu, skaner QR i historia techniczna |
+| Pojazdy | Pojazdy, skrytki i inwentaryzacje |
+| Więcej | Raporty, konto, administracja kontami, a następnie wyjazdy i zbiórki |
+
+Dostęp do zakładek i akcji zależy od roli użytkownika. Skaner QR powinien być dostępny bez konieczności przechodzenia przez kilka ekranów. Formularze wyświetlają błędy walidacji, a operacje zapisu i generowania raportów informują o swoim stanie.
+
+### 13.1. Założenia wizualne
+
+- jasne tło i białe karty z delikatnymi obramowaniami,
+- czerwony kolor jako główny akcent,
+- czytelne ikony, zaokrąglone elementy i duże obszary dotykowe,
+- ograniczona liczba elementów na ekranie,
+- spójne komunikaty sukcesu i błędów,
+- statusy ważności i stanu sprzętu opisane tekstem, nie tylko kolorem.
+
+Kolorystyka zachowana z pierwotnego projektu:
+
+| Element | Kolor |
+| --- | --- |
+| Tło aplikacji | `#EEF0FA` |
+| Tekst główny | `#26313D` |
+| Tekst pomocniczy | `#7A8491` |
+| Kolor główny | `#B8001D` |
+| Kolor akcentu | `#D90822` |
+| Tło kart | `#FFFFFF` |
+| Obramowanie kart | `#E3E7EF` |
+| Delikatny czerwony | `#F8DDE1` |
+
+Kontrast poszczególnych kombinacji kolorów należy zweryfikować podczas projektowania ekranów.
+
+## 14. Przykładowe scenariusze użycia
+
+### 14.1. Kontrola ważności badań i szkoleń
+
+1. Administrator otwiera listę terminów.
+2. Wybiera filtr zbliżających się lub przeterminowanych terminów.
+3. System zwraca wpisy odpowiadające filtrowi i uprawnieniom użytkownika.
+4. Administrator otwiera profil członka i rejestruje odnowienie kwalifikacji.
+5. System zachowuje poprzedni wpis oraz ponownie oblicza aktualny status.
+
+### 14.2. Identyfikacja i aktualizacja stanu sprzętu
+
+1. Administrator uruchamia skaner QR w aplikacji mobilnej.
 2. Skanuje kod umieszczony na sprzęcie.
-3. Aplikacja otwiera kartę sprzętu.
-4. Użytkownik sprawdza historię serwisową i historię użycia.
-5. Po użyciu sprzętu zapisuje jego aktualny stan.
+3. Backend weryfikuje dostęp do zasobu, a aplikacja prezentuje kartę i historię sprzętu.
+4. Administrator rejestruje użycie lub kontrolę, określa stan po użyciu oraz dodaje notatkę.
+5. Backend zapisuje historię i aktualny stan w jednej transakcji.
+6. Aplikacja wyświetla potwierdzenie oraz zaktualizowaną kartę.
 
-### 15.4. Inwentaryzacja sprzętu na wozie
+### 14.3. Inwentaryzacja pojazdu
 
-1. Administrator wybiera pojazd.
-2. Aplikacja wyświetla listę wymaganego wyposażenia.
-3. Użytkownik sprawdza sprzęt według listy lub skanuje kody QR.
-4. Oznacza elementy jako obecne, brakujące, uszkodzone lub wymagające kontroli.
-5. Aplikacja zapisuje wynik inwentaryzacji.
-6. Użytkownik może wygenerować raport PDF z kontroli.
+1. Administrator wybiera pojazd i rozpoczyna nową kontrolę.
+2. System tworzy listę kontrolną na podstawie wymaganego wyposażenia.
+3. Administrator weryfikuje pozycje, ręcznie lub za pomocą kodów QR.
+4. Oznacza obecność sprzętu i stwierdzony stan techniczny.
+5. Po sprawdzeniu wszystkich pozycji zatwierdza kontrolę.
+6. Backend zapisuje wynik, ewentualne zmiany stanu oraz historię i zwraca podsumowanie braków i usterek.
+7. Administrator może wygenerować raport PDF.
 
-### 15.5. Logowanie użytkownika
+### 14.4. Generowanie raportu PDF
 
-1. Użytkownik otwiera aplikację.
-2. Wybiera opcję logowania.
-3. Wpisuje adres e-mail i hasło.
-4. Aplikacja wysyła dane do API.
-5. Po poprawnym logowaniu zapisuje token i pobiera dane użytkownika.
-6. Użytkownik zostaje przeniesiony do panelu głównego.
+1. Uprawniony użytkownik otwiera moduł raportów.
+2. Wybiera rodzaj raportu oraz wymagany zakres, np. konkretną inwentaryzację.
+3. Backend sprawdza uprawnienia, pobiera dane i generuje dokument PDF.
+4. Użytkownik może zapisać lub udostępnić dokument z poziomu telefonu.
 
-### 15.6. Utworzenie zbiórki
+### 14.5. Dostęp członka do własnych terminów
 
-1. Administrator przechodzi do modułu Aktywność.
-2. Wybiera opcję Utwórz spotkanie.
-3. Wpisuje temat zbiórki.
-4. Wybiera datę.
-5. Klika przycisk zapisu.
-6. Aplikacja tworzy spotkanie w systemie.
-7. Użytkownik otrzymuje komunikat o sukcesie.
+1. Członek loguje się do aplikacji.
+2. Otwiera swój profil i listę badań, szkoleń oraz uprawnień.
+3. System prezentuje wyłącznie jego wpisy i wyliczone statusy ważności.
+4. Próba pobrania terminów innego członka bez odpowiedniego uprawnienia zostaje odrzucona przez API.
 
-### 15.7. Edycja obecności
+### 14.6. Zapis obecności na zbiórce (zakres uzupełniający)
 
-1. Opiekun otwiera moduł Edycja spotkań.
-2. Wybiera spotkanie z listy.
-3. Aplikacja pokazuje listę uczestników.
-4. Opiekun zaznacza obecne osoby.
-5. Aplikacja pokazuje licznik obecności.
-6. Opiekun zapisuje zmiany.
-7. System aktualizuje listę obecności.
+1. Opiekun tworzy spotkanie dla grupy pozostającej w jego zakresie organizacyjnym.
+2. Wybiera uczestników i oznacza ich obecność.
+3. Backend sprawdza zakres dostępu, zapisuje listę i zapobiega duplikatom.
+4. Aplikacja wyświetla podsumowanie frekwencji bez naliczania punktów lub tworzenia rankingu.
 
-### 15.8. Sprawdzenie alarmu
+## 15. Obsługa błędów
 
-1. Użytkownik przechodzi do zakładki Wyjazdy.
-2. Aplikacja pobiera listę alarmów.
-3. Użytkownik wybiera alarm.
-4. Aplikacja pokazuje szczegóły zdarzenia.
-5. Jeśli dostępne są współrzędne, aplikacja pokazuje mapę.
+System powinien obsługiwać m.in. niepoprawne dane logowania, wygasłe sesje, brak uprawnień, brak połączenia, nieznane kody QR, brak danych oraz konflikty wynikające z równoczesnej modyfikacji danych. Błędy są mapowane na komunikaty zrozumiałe dla użytkownika, np.:
 
-### 15.9. Aktualizacja szafki
+- `Nie udało się połączyć z serwerem.`
+- `Nie masz uprawnień do wykonania tej operacji.`
+- `Nie znaleziono sprzętu dla zeskanowanego kodu QR.`
+- `Sprawdź wszystkie pozycje przed zakończeniem inwentaryzacji.`
+- `Inwentaryzacja została już zakończona.`
+- `Nie udało się wygenerować raportu PDF.`
 
-1. Administrator otwiera profil członka.
-2. Przechodzi do sekcji Szafka.
-3. Zaznacza elementy znajdujące się w szafce.
-4. Oznacza elementy wypożyczone.
-5. Aplikacja pokazuje liczbę brakujących elementów.
-6. Administrator zapisuje zmiany.
+Brak internetu nie uruchamia lokalnej kolejki zapisów ani automatycznej synchronizacji offline. Aplikacja informuje o braku możliwości wykonania operacji i pozwala bezpiecznie ponowić zapytanie. Ponowienie operacji krytycznej, w szczególności zatwierdzenia inwentaryzacji, nie może tworzyć duplikatów.
 
 ## 16. Testowanie
 
-### 16.1. Testy funkcjonalne
+### 16.1. Testy backendu
 
-Należy sprawdzić:
+- testy jednostkowe obliczania statusów terminów i dat granicznych,
+- testy jednostkowe reguł zmiany stanu oraz przypisania sprzętu,
+- testy integracyjne zapisu sprzętu, historii i inwentaryzacji z PostgreSQL,
+- weryfikacja wycofania transakcji po błędzie zapisu,
+- testy integralności, unikalności i ponowienia zatwierdzenia kontroli,
+- testy zachowania historycznych pozycji inwentaryzacji po zmianie wyposażenia pojazdu,
+- testy E2E logowania, odnawiania i unieważniania sesji oraz dostępu do chronionych endpointów,
+- testy generowania raportów, ich typu odpowiedzi i zawartości.
 
-- logowanie poprawnymi danymi,
-- logowanie błędnymi danymi,
-- rejestrację nowego użytkownika,
-- pobieranie alarmów,
-- rozwijanie alarmu,
-- wyświetlanie mapy,
-- tworzenie zbiórki,
-- edycję obecności,
-- zapis szafki,
-- wyświetlanie rankingów,
-- otwieranie materiałów szkoleniowych,
-- dodawanie terminu badania lub szkolenia,
-- filtrowanie terminów według statusu,
-- generowanie raportu PDF,
-- skanowanie kodu QR,
-- otwieranie karty sprzętu po skanowaniu,
-- zapis historii użycia sprzętu,
-- przeprowadzenie inwentaryzacji pojazdu.
+### 16.2. Testy bezpieczeństwa
 
-### 16.2. Testy interfejsu
+- poprawne i niepoprawne dane logowania, nieaktywne konto oraz wygasły token,
+- odmowa wykonania operacji administracyjnych przez członka,
+- odmowa dostępu do cudzego profilu i terminów przez nieuprawnionego użytkownika,
+- odmowa dostępu opiekuna poza powierzonymi grupami,
+- brak możliwości obejścia ograniczenia jednostki przez podmianę identyfikatora,
+- ochrona danych osobowych w odpowiedziach API i raportach,
+- brak możliwości zmiany stanu sprzętu z pominięciem zapisu historii,
+- brak możliwości modyfikowania dziennika audytowego przez publiczne API.
 
-Należy sprawdzić:
+### 16.3. Testy aplikacji mobilnej
 
-- czy tekst mieści się w kartach i przyciskach,
-- czy dolna nawigacja nie zasłania treści,
-- czy aplikacja działa na różnych rozdzielczościach,
-- czy klawiatura nie zasłania formularzy,
-- czy kolory i kontrast są czytelne,
-- czy skaner QR i ekrany sprzętu są zrozumiałe dla użytkownika.
+- logowanie, wylogowanie i obsługa wygasłej sesji,
+- nawigacja oraz formularze na różnych rozmiarach ekranów,
+- poprawne wyświetlanie stanów ładowania, błędów i pustych list,
+- skanowanie prawidłowych i nieprawidłowych kodów QR oraz odmowa dostępu do kamery,
+- przeprowadzenie pełnej inwentaryzacji na urządzeniu mobilnym,
+- pobranie i udostępnienie raportu PDF,
+- obsługa utraty połączenia podczas odczytu i zapisu,
+- czytelność statusów, komunikatów i kontrastu interfejsu.
 
-### 16.3. Testy błędów
+Dla modułów uzupełniających należy dodatkowo przetestować zapis obecności bez duplikatów, mapę zdarzeń bez współrzędnych oraz reguły przypisania i wypożyczania wyposażenia osobistego.
 
-Należy sprawdzić:
+### 16.4. Kryterium ukończenia MVP
 
-- brak internetu,
-- brak danych z API,
-- brak szafki,
-- brak współrzędnych alarmu,
-- błąd zapisu danych,
-- wygasły token autoryzacyjny,
-- niepoprawny kod QR,
-- brak sprzętu przypisanego do kodu QR,
-- błąd wygenerowania PDF,
-- brak wyposażenia przypisanego do pojazdu.
+MVP można uznać za ukończone, gdy wszystkie wymagania podstawowe F01–F20 są zrealizowane, krytyczne procesy przechodzą testy, API egzekwuje uprawnienia, a aplikacja mobilna umożliwia administratorowi wykonanie podstawowych scenariuszy bez osobnego panelu WWW. Demonstracja projektu wykorzystuje dane testowe zamiast rzeczywistych danych członków jednostki.
 
-## 17. Uruchomienie projektu
+## 17. Plan realizacji
 
-Przykładowa konfiguracja środowiska:
+| ID | Etap | Zakres |
+| --- | --- | --- |
+| IGN-T01 | Fundament projektu | Monorepo, NestJS, Expo, PostgreSQL, konfiguracja środowiska, kontrakty i CI |
+| IGN-T02 | Uwierzytelnianie | Konta, sesje, role, autoryzacja i podstawowe testy bezpieczeństwa |
+| IGN-T03 | Jednostka i członkowie | Model jednostki, profile, grupy organizacyjne i zakresy dostępu |
+| IGN-T04 | Kwalifikacje | Badania, szkolenia, uprawnienia, terminy i filtry |
+| IGN-T05 | Ewidencja sprzętu | Model sprzętu, identyfikatory, statusy i karta sprzętu |
+| IGN-T06 | Historia sprzętu i QR | Rejestrowanie zdarzeń, transakcje, skaner w aplikacji mobilnej |
+| IGN-T07 | Pojazdy | Ewidencja, skrytki, przypisania i wymagane wyposażenie |
+| IGN-T08 | Inwentaryzacja | Lista kontrolna, weryfikacja, zatwierdzenie i historia |
+| IGN-T09 | Raporty PDF | Raporty terminów, historii sprzętu i inwentaryzacji |
+| IGN-T10 | Panel główny | Statystyki, alerty i podsumowania |
+| IGN-T11 | Audyt | Uzupełnienie rejestrowania operacji i weryfikacja dostępu |
+| IGN-T12 | Weryfikacja MVP | Testy integracyjne i E2E, bezpieczeństwo, UX oraz dokumentacja |
+| IGN-T13 | Wyjazdy | Rejestr zdarzeń i mapa (uzupełniający) |
+| IGN-T14 | Zbiórki i obecności | Spotkania, ćwiczenia i raport obecności (uzupełniający) |
+| IGN-T15 | Wyposażenie osobiste | Przypisania, wypożyczenia, braki i raporty (uzupełniający) |
+
+Aplikacja mobilna jest rozwijana modułowo wraz z API. Mechanizmy bezpieczeństwa, migracje, testy i podstawowy zapis audytowy powstają od początku, a nie dopiero podczas końcowego etapu weryfikacji. Przed implementacją należy opracować szczegółowe SRS i kryteria akceptacji dla poszczególnych zadań.
+
+## 18. Uruchomienie projektu
+
+Poniższe polecenia opisują planowany sposób uruchomienia po przygotowaniu szkieletu projektu. Nazwy skryptów i usług należy potwierdzić w rzeczywistej konfiguracji repozytorium.
+
+Wymagania środowiskowe:
+
+- Node.js w wersji zgodnej z projektem oraz pnpm,
+- Docker i Docker Compose,
+- urządzenie mobilne lub emulator Android/iOS; lokalny symulator iOS wymaga macOS.
+
+Instalacja zależności w katalogu głównym:
 
 ```bash
-npm install
-npx expo start
+pnpm install
 ```
 
-Wymagana zmienna środowiskowa:
+Uruchomienie skonfigurowanej usługi PostgreSQL:
 
-```text
-EXPO_PUBLIC_API_URL=<adres_api>
+```bash
+docker compose up -d database
 ```
 
-Przykład:
+Po przygotowaniu konfiguracji środowiska oraz wykonaniu migracji uruchomienie backendu:
 
-```text
-EXPO_PUBLIC_API_URL=https://example.com/api
+```bash
+cd apps/server
+pnpm start:dev
 ```
 
-## 18. Podsumowanie
+W osobnym terminalu uruchomienie aplikacji mobilnej:
 
-Igneris jest aplikacją mobilną zaprojektowaną jako praktyczne wsparcie dla jednostki OSP. Projekt łączy funkcje organizacyjne i operacyjne, ale największy nacisk kładzie na kontrolę terminów badań i szkoleń, generowanie raportów PDF, skanowanie kodów QR sprzętu, historię serwisową i historię użycia wyposażenia oraz inwentaryzację sprzętu znajdującego się na wozie.
+```bash
+cd apps/mobile
+pnpm exec expo start
+```
 
-Tak zdefiniowany zakres odpowiada na jedne z najważniejszych problemów jednostek OSP: konieczność utrzymania aktualnych danych o ludziach, kontrolę gotowości wyposażenia, dokumentowanie użycia sprzętu oraz przygotowywanie czytelnych zestawień. Aplikacja ma dzięki temu ograniczyć korzystanie z papierowej dokumentacji i arkuszy kalkulacyjnych, a jednocześnie zachować prosty, mobilny i przejrzysty sposób obsługi.
+Przykładowa publiczna zmienna środowiskowa aplikacji mobilnej (`apps/mobile/.env`):
+
+```dotenv
+EXPO_PUBLIC_API_URL=http://192.168.1.100:3000/api/v1
+```
+
+Adres należy zastąpić adresem dostępnego serwera. Na fizycznym telefonie `localhost` oznacza telefon, a nie komputer z backendem. W produkcji API powinno korzystać z HTTPS.
+
+Dane dostępowe bazy, sekrety tokenów i pozostałe wartości poufne znajdują się wyłącznie w konfiguracji backendu. Do repozytorium trafiają przykładowe pliki `.env.example` bez rzeczywistych sekretów. Szczegółowa instrukcja instalacji, migracji, inicjalizacji administratora i uruchamiania testów zostanie uzupełniona po utworzeniu szkieletu.
+
+## 19. Podsumowanie
+
+Igneris łączy ewidencję członków, kontrolę terminów badań i szkoleń, zarządzanie sprzętem, inwentaryzację pojazdów oraz raportowanie w jednym systemie dostępnym na urządzeniach mobilnych.
+
+Wybór NestJS, PostgreSQL i Expo pozwala skupić się na relacyjnym modelu danych, kontroli dostępu, regułach biznesowych, transakcjach i testach. Ograniczony zakres MVP umożliwia zrealizowanie najważniejszych funkcji w ramach pracy inżynierskiej, bez uzależniania powodzenia projektu od dodatkowego panelu WWW, integracji alarmowych lub funkcji edukacyjnych.
