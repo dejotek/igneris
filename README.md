@@ -14,9 +14,11 @@ Aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostk
 | Frontend                  | React Native, Expo                                                                                      |
 | Baza danych               | PostgreSQL, TypeORM                                                                                     |
 | Architektura              | Modularny monolit, REST API, pnpm monorepo                                                              |
-| Status dokumentu          | Specyfikacja planowanego zakresu projektu                                                               |
+| Status dokumentu          | Specyfikacja zakresu projektu i opis fundamentu technicznego                                            |
 
-Igneris wspiera codzienną organizację pracy jednostki OSP. System porządkuje informacje o członkach, badaniach, szkoleniach, uprawnieniach, sprzęcie, pojazdach, inwentaryzacjach, wyjazdach i zbiórkach. Umożliwia szybki dostęp do historii wyposażenia, kontrolę terminów oraz przygotowanie raportów PDF.
+Fundament techniczny projektu (IGN-T01) jest przygotowany i podlega końcowej weryfikacji przed wydaniem `v0.1.0`. Moduły biznesowe opisane w dalszej części dokumentu stanowią plan realizacji MVP, a nie wykaz ukończonych funkcjonalności.
+
+Igneris ma wspierać codzienną organizację pracy jednostki OSP. System porządkuje informacje o członkach, badaniach, szkoleniach, uprawnieniach, sprzęcie, pojazdach, inwentaryzacjach, wyjazdach i zbiórkach. Umożliwia szybki dostęp do historii wyposażenia, kontrolę terminów oraz przygotowanie raportów PDF.
 
 Grupą docelową są członkowie OSP, osoby funkcyjne, osoby odpowiedzialne za sprzęt i dokumentację oraz opiekunowie MDP. Członkowie MDP są uwzględnieni w ewidencji, ale projekt nie przewiduje osobnej platformy do zarządzania MDP.
 
@@ -352,20 +354,26 @@ Identyfikatory są nadane na nowo po ograniczeniu zakresu pierwotnej specyfikacj
 ### 9.1. Backend
 
 - NestJS i TypeScript,
-- REST API oraz dokumentacja OpenAPI/Swagger,
+- REST API z prefiksem `/api/v1` oraz dokumentacja OpenAPI/Swagger,
+- RFC 9457 (Problem Details for HTTP APIs) do standaryzacji błędów,
 - PostgreSQL jako relacyjna baza danych,
 - TypeORM do mapowania encji, zapytań, migracji i transakcji,
 - `class-validator` i `class-transformer` do walidacji kontraktów wejściowych,
-- uwierzytelnianie JWT oraz mechanizm sesji odnawialnych,
+- planowane uwierzytelnianie JWT oraz mechanizm sesji odnawialnych,
 - biblioteka generowania PDF, wybrana na etapie implementacji raportów,
-- Jest i Supertest do testów backendu.
+- Vitest i Supertest do testów backendu.
 
 Strapi nie stanowi części architektury. Backend odpowiada za reguły biznesowe, autoryzację, dostęp do danych, agregację statystyk i generowanie raportów.
 
 ### 9.2. Aplikacja mobilna
 
 - React Native, Expo i TypeScript,
-- Expo Router do nawigacji,
+- Expo Router do nawigacji opartej na strukturze plików (`src/app/`),
+- Fetch API i wspólny klient HTTP obsługujący błędy RFC 9457,
+- współdzielone pakiety `@igneris/contracts` oraz `@igneris/shared`.
+
+Biblioteki planowane dla modułów biznesowych:
+
 - Expo Camera do skanowania kodów QR,
 - Expo SecureStore do bezpiecznego przechowywania danych sesji,
 - Expo FileSystem i Expo Sharing do pobierania i udostępniania raportów,
@@ -375,11 +383,12 @@ Pozostałe biblioteki UI zostaną dobrane podczas implementacji. Aplikacja nie �
 
 ### 9.3. Środowisko i repozytorium
 
-- pnpm workspaces i monorepo,
-- Docker Compose do lokalnego środowiska backendu i bazy danych,
-- kontener developerski Expo, jeśli przewidziany w konfiguracji projektu; testy na fizycznym urządzeniu lub emulatorze,
-- Git do kontroli wersji,
-- automatyzacja testów, lintowania i kontroli typów w CI.
+- Node.js 24 LTS i pnpm workspaces w monorepo,
+- Docker Compose do lokalnego uruchamiania backendu i PostgreSQL 18 oraz opcjonalnego Adminera,
+- Docker Compose Watch do obserwowania zmian w kodzie backendu,
+- Expo uruchamiane lokalnie poza Dockerem; testy na fizycznym urządzeniu lub emulatorze,
+- Prettier do formatowania kodu,
+- Git do kontroli wersji oraz lokalne skrypty kompilacji, testów i kontroli typów.
 
 Redis nie jest wymagany w MVP. Może zostać dodany, gdy pojawi się uzasadniona potrzeba kolejek, cache lub dodatkowych mechanizmów sesji. Dystrybucja mobilna jest niezależna od wdrożenia backendu; może korzystać z Expo EAS Build. Dokładne wersje bibliotek będą ustalone w plikach pakietów i lockfile.
 
@@ -408,13 +417,15 @@ igneris/
 │   ├── server/                 # API NestJS
 │   └── mobile/                 # Aplikacja Expo
 ├── packages/
-│   ├── contracts/              # DTO i kontrakty API
+│   ├── contracts/              # Typy i kontrakty API
 │   └── shared/                 # Wspólne typy, stałe i funkcje
 ├── docs/                       # SRS, decyzje architektoniczne, testy
-├── .gitea/                     # Konfiguracja CI, jeśli repozytorium używa Gitei
-├── AGENTS.md
 ├── README.md
-├── compose.yml
+├── .env.example
+├── compose.yml                 # PostgreSQL
+├── compose.dev.yml             # Backend i Compose Watch
+├── compose.tools.yml           # Opcjonalny Adminer
+├── tsconfig.packages.json      # Konfiguracja TypeScript pakietów
 ├── package.json
 ├── pnpm-lock.yaml
 └── pnpm-workspace.yaml
@@ -423,6 +434,8 @@ igneris/
 Pakiety współdzielone nie zawierają encji TypeORM, serwisów NestJS ani kodu zależnego od środowiska serwerowego. Kontrakty używane przez aplikację mobilną muszą być zgodne z jej środowiskiem wykonawczym. Ewentualny `apps/panel/` zostanie dodany dopiero w przyszłości.
 
 ### 10.2. Moduły backendu
+
+Poniższy diagram przedstawia planowaną strukturę po wdrożeniu modułów biznesowych. Fundament zawiera już konfigurację, obsługę HTTP, dostęp do bazy i endpoint diagnostyczny w `AppController` oraz `AppService`.
 
 ```text
 apps/server/src/
@@ -444,6 +457,8 @@ apps/server/src/
 ├── config/
 ├── database/
 │   └── migrations/
+├── app.controller.ts
+├── app.service.ts
 ├── app.module.ts
 └── main.ts
 ```
@@ -454,35 +469,34 @@ Wewnątrz modułów kontrolery obsługują komunikację HTTP, serwisy realizują
 
 ### 10.3. Struktura aplikacji mobilnej
 
+Obecny fundament:
+
 ```text
 apps/mobile/
-├── app/                        # Trasy Expo Router
-│   ├── (auth)/
-│   ├── (app)/
-│   └── _layout.tsx
-├── src/
-│   ├── modules/
-│   │   ├── authentication/
-│   │   ├── dashboard/
-│   │   ├── members/
-│   │   ├── qualifications/
-│   │   ├── equipment/
-│   │   ├── vehicles/
-│   │   ├── inventories/
-│   │   ├── reports/
-│   │   ├── incidents/          # Zakres uzupełniający
-│   │   └── meetings/           # Zakres uzupełniający
-│   ├── components/
-│   ├── lib/
-│   └── theme/
-└── assets/
+├── assets/
+└── src/
+    ├── app/                    # Trasy Expo Router
+    │   ├── _layout.tsx
+    │   └── index.tsx
+    └── lib/
+        └── api/
+            ├── api-client.ts
+            └── api-error.ts
 ```
 
-Trasy Expo Router odpowiadają za nawigację. Ekrany, formularze i logika klienta są grupowane według modułów funkcjonalnych. Wspólny klient API obsługuje uwierzytelnianie, odpowiedzi błędów i odświeżanie sesji. Aplikacja mobilna wykonuje walidację na potrzeby UX, ale ostateczna walidacja i autoryzacja odbywają się na serwerze.
+Expo Router automatycznie tworzy trasy na podstawie plików w `src/app/`. Pliki `_layout.tsx` definiują układ nawigacji, a parametry dynamiczne są zapisywane w nawiasach kwadratowych, np. `[id]`.
+
+Wraz z rozwojem aplikacji powstaną grupy tras `(auth)` i `(protected)` oraz katalogi funkcjonalności, wspólnych komponentów i hooków poza `src/app/`. Nie tworzy się pustych modułów z wyprzedzeniem.
+
+Wspólny klient API korzysta z `fetch`, adresu serwera ze zmiennej środowiskowej i prefiksu z pakietu `@igneris/shared`. Obsługuje odpowiedzi błędów zgodne z RFC 9457. Uwierzytelnianie i odświeżanie sesji zostaną dodane w IGN-T02. Aplikacja mobilna będzie wykonywać walidację na potrzeby UX, ale ostateczna walidacja i autoryzacja odbywają się na serwerze.
 
 ## 11. API
 
-API korzysta z JSON, kodów statusu HTTP i wersjonowanej ścieżki bazowej `/api/v1`. Poniższe endpointy są propozycją kontraktu, nie wykazem już zaimplementowanych tras. Szczegóły zostaną dopracowane podczas przygotowania SRS i implementacji.
+API korzysta z JSON, kodów statusu HTTP i wersjonowanej ścieżki bazowej `/api/v1`.
+
+Fundament udostępnia endpoint diagnostyczny `GET /api/v1/health`, który wykonuje zapytanie `SELECT 1` do PostgreSQL. Przy dostępnej bazie zwraca HTTP 200 i `{"status":"ok"}`, a w razie błędu połączenia zgłasza HTTP 503. Dokumentacja Swagger jest dostępna w środowisku developerskim pod `/docs`, a dokument OpenAPI w formacie JSON pod `/docs-json`.
+
+Poniższe endpointy biznesowe są propozycją kontraktu, nie wykazem już zaimplementowanych tras. Szczegóły zostaną dopracowane podczas przygotowania SRS i implementacji.
 
 | Metoda     | Endpoint                         | Przeznaczenie                                     |
 | ---------- | -------------------------------- | ------------------------------------------------- |
@@ -535,7 +549,9 @@ GET /api/v1/qualifications?status=EXPIRING&page=1&limit=20
 GET /api/v1/equipment?status=DAMAGED&page=1&limit=20
 ```
 
-Kontrakty API wykorzystują jawnie zdefiniowane DTO zamiast automatycznego udostępniania relacji przez `populate=*`. API zwraca jednoznaczne błędy walidacji i błędy domenowe oraz odpowiednie statusy HTTP, m.in. `400`, `401`, `403`, `404` i `409`. Szczegóły błędów nie mogą ujawniać sekretów ani istnienia niedostępnych zasobów. Odpowiedź raportu PDF korzysta z typu `application/pdf`, a nie z opakowania JSON.
+Kontrakty API wykorzystują jawnie zdefiniowane DTO. Poprawne odpowiedzi zwracają bezpośrednio dane zasobu i odpowiedni status HTTP, bez dodatkowego opakowania `data`, pola `success` ani powielania kodu HTTP w treści. Operacje bez treści mogą zwracać HTTP 204. Odpowiedź raportu PDF będzie korzystać z typu `application/pdf`.
+
+Odpowiedzi błędne wykorzystują RFC 9457 oraz typ MIME `application/problem+json`. Szczegóły błędów nie mogą ujawniać sekretów, szczegółów implementacyjnych ani istnienia niedostępnych zasobów. Mechanizm opisano w sekcji 15.
 
 ## 12. Model danych
 
@@ -716,6 +732,27 @@ Kontrast poszczególnych kombinacji kolorów należy zweryfikować podczas proje
 
 ## 15. Obsługa błędów
 
+System wykorzystuje [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html). Globalny filtr wyjątków NestJS przekształca błędy na przewidywalną strukturę, a globalny `ValidationPipe` sprawdza poprawność danych wejściowych i odrzuca niedozwolone pola.
+
+Przykład odpowiedzi HTTP 400 (`Content-Type: application/problem+json`):
+
+```json
+{
+	"type": "urn:igneris:problem:validation-error",
+	"title": "Błąd walidacji",
+	"status": 400,
+	"detail": "Nieprawidłowe dane wejściowe.",
+	"code": "VALIDATION_ERROR",
+	"fieldErrors": {
+		"email": ["Nieprawidłowy adres e-mail."]
+	}
+}
+```
+
+Pola `type`, `title`, `status`, `detail` oraz opcjonalne `instance` należą do standardu. Pola `code` i `fieldErrors` są rozszerzeniami kontraktu Igneris. Standardowe błędy HTTP używają typu `about:blank`, a problemy specyficzne dla systemu mają stabilne identyfikatory `urn:igneris:problem:...`.
+
+Kontrakt `ApiProblemDetails` jest współdzielony przez backend i aplikację mobilną w pakiecie `@igneris/contracts`. Klient rozpoznaje problemy bez analizowania tekstu komunikatu i obsługuje również sytuacje, gdy nie można połączyć się z serwerem.
+
 System powinien obsługiwać m.in. niepoprawne dane logowania, wygasłe sesje, brak uprawnień, brak połączenia, nieznane kody QR, brak danych oraz konflikty wynikające z równoczesnej modyfikacji danych. Błędy są mapowane na komunikaty zrozumiałe dla użytkownika, np.:
 
 - `Nie udało się połączyć z serwerem.`
@@ -730,6 +767,10 @@ Brak internetu nie uruchamia lokalnej kolejki zapisów ani automatycznej synchro
 ## 16. Testowanie
 
 ### 16.1. Testy backendu
+
+Fundament jest weryfikowany testami jednostkowymi konfiguracji środowiska, obsługi błędów walidacji i dostępności bazy oraz testami E2E odpowiedzi HTTP, w tym typu `application/problem+json` i nieujawniania szczegółów nieoczekiwanych wyjątków.
+
+Planowane testy modułów biznesowych:
 
 - testy jednostkowe obliczania statusów terminów i dat granicznych,
 - testy jednostkowe reguł zmiany stanu oraz przypisania sprzętu,
@@ -753,6 +794,10 @@ Brak internetu nie uruchamia lokalnej kolejki zapisów ani automatycznej synchro
 
 ### 16.3. Testy aplikacji mobilnej
 
+Fundament aplikacji obejmuje kontrolę typów, sprawdzenie bundlowania Androida i iOS oraz ręczną weryfikację komunikacji z API i obsługi niedostępności serwera.
+
+Planowane testy modułów biznesowych:
+
 - logowanie, wylogowanie i obsługa wygasłej sesji,
 - nawigacja oraz formularze na różnych rozmiarach ekranów,
 - poprawne wyświetlanie stanów ładowania, błędów i pustych list,
@@ -770,71 +815,143 @@ MVP można uznać za ukończone, gdy wszystkie wymagania podstawowe F01–F20 s�
 
 ## 17. Plan realizacji
 
-| ID      | Etap                   | Zakres                                                                      |
-| ------- | ---------------------- | --------------------------------------------------------------------------- |
-| IGN-T01 | Fundament projektu     | Monorepo, NestJS, Expo, PostgreSQL, konfiguracja środowiska, kontrakty i CI |
-| IGN-T02 | Uwierzytelnianie       | Konta, sesje, role, autoryzacja i podstawowe testy bezpieczeństwa           |
-| IGN-T03 | Jednostka i członkowie | Model jednostki, profile, grupy organizacyjne i zakresy dostępu             |
-| IGN-T04 | Kwalifikacje           | Badania, szkolenia, uprawnienia, terminy i filtry                           |
-| IGN-T05 | Ewidencja sprzętu      | Model sprzętu, identyfikatory, statusy i karta sprzętu                      |
-| IGN-T06 | Historia sprzętu i QR  | Rejestrowanie zdarzeń, transakcje, skaner w aplikacji mobilnej              |
-| IGN-T07 | Pojazdy                | Ewidencja, skrytki, przypisania i wymagane wyposażenie                      |
-| IGN-T08 | Inwentaryzacja         | Lista kontrolna, weryfikacja, zatwierdzenie i historia                      |
-| IGN-T09 | Raporty PDF            | Raporty terminów, historii sprzętu i inwentaryzacji                         |
-| IGN-T10 | Panel główny           | Statystyki, alerty i podsumowania                                           |
-| IGN-T11 | Audyt                  | Uzupełnienie rejestrowania operacji i weryfikacja dostępu                   |
-| IGN-T12 | Weryfikacja MVP        | Testy integracyjne i E2E, bezpieczeństwo, UX oraz dokumentacja              |
-| IGN-T13 | Wyjazdy                | Rejestr zdarzeń i mapa (uzupełniający)                                      |
-| IGN-T14 | Zbiórki i obecności    | Spotkania, ćwiczenia i raport obecności (uzupełniający)                     |
-| IGN-T15 | Wyposażenie osobiste   | Przypisania, wypożyczenia, braki i raporty (uzupełniający)                  |
+| ID      | Etap                   | Zakres                                                                         |
+| ------- | ---------------------- | ------------------------------------------------------------------------------ |
+| IGN-T01 | Fundament projektu     | Monorepo, NestJS, Expo, PostgreSQL, środowisko, kontrakty, REST API i RFC 9457 |
+| IGN-T02 | Uwierzytelnianie       | Konta, sesje, role, autoryzacja i podstawowe testy bezpieczeństwa              |
+| IGN-T03 | Jednostka i członkowie | Model jednostki, profile, grupy organizacyjne i zakresy dostępu                |
+| IGN-T04 | Kwalifikacje           | Badania, szkolenia, uprawnienia, terminy i filtry                              |
+| IGN-T05 | Ewidencja sprzętu      | Model sprzętu, identyfikatory, statusy i karta sprzętu                         |
+| IGN-T06 | Historia sprzętu i QR  | Rejestrowanie zdarzeń, transakcje, skaner w aplikacji mobilnej                 |
+| IGN-T07 | Pojazdy                | Ewidencja, skrytki, przypisania i wymagane wyposażenie                         |
+| IGN-T08 | Inwentaryzacja         | Lista kontrolna, weryfikacja, zatwierdzenie i historia                         |
+| IGN-T09 | Raporty PDF            | Raporty terminów, historii sprzętu i inwentaryzacji                            |
+| IGN-T10 | Panel główny           | Statystyki, alerty i podsumowania                                              |
+| IGN-T11 | Audyt                  | Uzupełnienie rejestrowania operacji i weryfikacja dostępu                      |
+| IGN-T12 | Weryfikacja MVP        | Testy integracyjne i E2E, bezpieczeństwo, UX oraz dokumentacja                 |
+| IGN-T13 | Wyjazdy                | Rejestr zdarzeń i mapa (uzupełniający)                                         |
+| IGN-T14 | Zbiórki i obecności    | Spotkania, ćwiczenia i raport obecności (uzupełniający)                        |
+| IGN-T15 | Wyposażenie osobiste   | Przypisania, wypożyczenia, braki i raporty (uzupełniający)                     |
 
 Aplikacja mobilna jest rozwijana modułowo wraz z API. Mechanizmy bezpieczeństwa, migracje, testy i podstawowy zapis audytowy powstają od początku, a nie dopiero podczas końcowego etapu weryfikacji. Przed implementacją należy opracować szczegółowe SRS i kryteria akceptacji dla poszczególnych zadań.
 
 ## 18. Uruchomienie projektu
 
-Poniższe polecenia opisują planowany sposób uruchomienia po przygotowaniu szkieletu projektu. Nazwy skryptów i usług należy potwierdzić w rzeczywistej konfiguracji repozytorium.
+Polecenia wykonuje się z głównego katalogu repozytorium. Przykłady przygotowano dla PowerShell.
 
-Wymagania środowiskowe:
+### 18.1. Wymagania
 
-- Node.js w wersji zgodnej z projektem oraz pnpm,
-- Docker i Docker Compose,
-- urządzenie mobilne lub emulator Android/iOS; lokalny symulator iOS wymaga macOS.
+- Node.js 24 LTS (zgodnie z `engines` w `package.json`) i pnpm,
+- Docker z Docker Compose,
+- urządzenie mobilne lub emulator; lokalny symulator iOS wymaga macOS.
 
-Instalacja zależności w katalogu głównym:
+### 18.2. Konfiguracja środowiska
+
+Przy pierwszym uruchomieniu utwórz pliki `.env` na podstawie odpowiednich plików `.env.example`, jeśli jeszcze nie istnieją:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item apps/server/.env.example apps/server/.env
+Copy-Item apps/mobile/.env.example apps/mobile/.env
+```
+
+Konfiguracja backendu uruchamianego lokalnie musi odpowiadać danym dostępowym PostgreSQL w głównym pliku `.env`. W kontenerze backend korzysta z adresu usługi `database`, a lokalnie z adresu `localhost`.
+
+Instalacja zależności:
 
 ```bash
 pnpm install
+pnpm build:packages
 ```
 
-Uruchomienie skonfigurowanej usługi PostgreSQL:
+### 18.3. Backend i baza danych
 
 ```bash
-docker compose up -d database
+pnpm docker:up
 ```
 
-Po przygotowaniu konfiguracji środowiska oraz wykonaniu migracji uruchomienie backendu:
+Przy pierwszym uruchomieniu lub po zmianach wymagających przebudowania obrazu:
 
 ```bash
-cd apps/server
-pnpm start:dev
+pnpm docker:build
 ```
 
-W osobnym terminalu uruchomienie aplikacji mobilnej:
+Dodatkowe polecenia:
+
+| Polecenie            | Przeznaczenie                    |
+| -------------------- | -------------------------------- |
+| `pnpm docker:watch`  | Obserwowanie zmian w kodzie      |
+| `pnpm docker:ps`     | Status kontenerów                |
+| `pnpm docker:logs`   | Logi kontenerów                  |
+| `pnpm docker:config` | Weryfikacja konfiguracji Compose |
+| `pnpm docker:down`   | Zatrzymanie środowiska           |
+| `pnpm db:status`     | Sprawdzenie statusu migracji     |
+| `pnpm db:migrate`    | Wykonanie migracji               |
+| `pnpm db:revert`     | Cofnięcie ostatniej migracji     |
+
+Migracje wykonuje się świadomie przed rozpoczęciem korzystania z funkcjonalności wymagających danego schematu. Automatyczna synchronizacja schematu TypeORM jest wyłączona.
+
+Domyślne adresy lokalne:
+
+| Usługa      | Adres                                 |
+| ----------- | ------------------------------------- |
+| API         | `http://localhost:3000/api/v1`        |
+| Healthcheck | `http://localhost:3000/api/v1/health` |
+| Swagger     | `http://localhost:3000/docs`          |
+| Adminer     | `http://localhost:8080`               |
+
+Swagger jest udostępniany w środowisku developerskim.
+
+### 18.4. Aplikacja mobilna
+
+Expo uruchamia się lokalnie w osobnym terminalu:
 
 ```bash
-cd apps/mobile
-pnpm exec expo start
+pnpm dev:mobile
 ```
 
-Przykładowa publiczna zmienna środowiskowa aplikacji mobilnej (`apps/mobile/.env`):
+Przykładowa publiczna zmienna środowiskowa w `apps/mobile/.env`:
 
 ```dotenv
-EXPO_PUBLIC_API_URL=http://192.168.1.100:3000/api/v1
+EXPO_PUBLIC_API_URL=http://192.168.1.100:3000
 ```
 
-Adres należy zastąpić adresem dostępnego serwera. Na fizycznym telefonie `localhost` oznacza telefon, a nie komputer z backendem. W produkcji API powinno korzystać z HTTPS.
+Adres należy zastąpić adresem dostępnego serwera. Nie dopisuje się `/api/v1`, ponieważ klient API wykorzystuje wspólną stałą `API_PREFIX`.
 
-Dane dostępowe bazy, sekrety tokenów i pozostałe wartości poufne znajdują się wyłącznie w konfiguracji backendu. Do repozytorium trafiają przykładowe pliki `.env.example` bez rzeczywistych sekretów. Szczegółowa instrukcja instalacji, migracji, inicjalizacji administratora i uruchamiania testów zostanie uzupełniona po utworzeniu szkieletu.
+| Środowisko testowe                  | Przykładowy adres API                                          |
+| ----------------------------------- | -------------------------------------------------------------- |
+| Fizyczny telefon                    | `http://192.168.1.100:3000` (adres komputera w sieci lokalnej) |
+| Standardowy emulator Android Studio | `http://10.0.2.2:3000`                                         |
+| Expo Web lub lokalny symulator iOS  | `http://localhost:3000`                                        |
+
+Na fizycznym telefonie `localhost` oznacza telefon, a nie komputer z backendem. W produkcji API powinno korzystać z HTTPS.
+
+Dane dostępowe bazy, przyszłe sekrety tokenów i pozostałe wartości poufne znajdują się wyłącznie w konfiguracji backendu. Do repozytorium trafiają przykładowe pliki `.env.example` bez rzeczywistych sekretów. Mechanizm inicjalizacji administratora zostanie opisany po implementacji uwierzytelniania.
+
+### 18.5. Weryfikacja techniczna
+
+```bash
+pnpm format:check
+pnpm build:packages
+pnpm typecheck:packages
+pnpm build:server
+pnpm test:server
+pnpm --filter ./apps/server run test:e2e
+pnpm --filter ./apps/mobile exec tsc --noEmit
+```
+
+Testy E2E wymagają uruchomionej bazy i poprawnej konfiguracji testowanego backendu. Bundlowanie aplikacji można zweryfikować poleceniami:
+
+```bash
+pnpm --filter ./apps/mobile exec expo export --platform android --output-dir dist/android
+pnpm --filter ./apps/mobile exec expo export --platform ios --output-dir dist/ios
+```
+
+Wygenerowane pakiety JavaScript nie są natywnymi buildami APK ani iOS.
+
+### 18.6. Kontrola wersji
+
+Pierwsze wydanie fundamentu jest planowane pod tagiem `v0.1.0` po końcowej weryfikacji. Dalszy rozwój odbywa się na gałęzi `develop` i gałęziach funkcjonalnych `feat/*`, a `master` służy do stabilnych wydań.
 
 ## 19. Podsumowanie
 
