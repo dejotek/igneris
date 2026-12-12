@@ -1,12 +1,46 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header } from '@nestjs/common';
+import {
+  ApiExtraModels,
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+  getSchemaPath,
+} from '@nestjs/swagger';
+import type { HealthResponse } from '@igneris/contracts';
 import { AppService } from './app.service.js';
+import { ProblemDetailsDto } from './common/dto/problem-details.dto.js';
 
+@ApiTags('Health')
+@ApiExtraModels(ProblemDetailsDto)
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
-  @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  @Get('health')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Sprawdzenie dostępności aplikacji',
+  })
+  @ApiOkResponse({
+    description: 'Aplikacja i baza danych są dostępne.',
+    schema: {
+      example: {
+        status: 'ok',
+      },
+    },
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'Baza danych jest niedostępna.',
+    content: {
+      'application/problem+json': {
+        schema: {
+          $ref: getSchemaPath(ProblemDetailsDto),
+        },
+      },
+    },
+  })
+  health(): Promise<HealthResponse> {
+    return this.appService.health();
   }
 }
