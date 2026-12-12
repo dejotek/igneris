@@ -6,7 +6,14 @@
     "dev:server": "pnpm --filter ./apps/server start:dev",
     "dev:mobile": "pnpm --filter ./apps/mobile start",
     "build:server": "pnpm --filter ./apps/server build",
-    "test:server": "pnpm --filter ./apps/server test"
+    "test:server": "pnpm --filter ./apps/server test",
+    "docker:up": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d",
+    "docker:build": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d --build",
+    "docker:down": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml down",
+    "docker:watch": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml watch --no-up",
+    "docker:logs": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml logs -f",
+    "docker:ps": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml ps",
+    "docker:config": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml config --quiet"
   },
   "engines": {
     "node": ">=24.15.0 <25"
