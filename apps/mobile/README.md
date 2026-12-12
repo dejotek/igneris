@@ -1,56 +1,148 @@
-# Welcome to your Expo app 👋
+# Igneris — Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikacja mobilna Igneris przeznaczona dla członków jednostek Ochotniczej Straży Pożarnej (OSP). Jej celem jest wsparcie zarządzania członkami, terminami badań i szkoleń, sprzętem oraz gotowością wyposażenia pojazdów.
 
-## Get started
+Aplikacja komunikuje się z backendem NestJS przez REST API i jest rozwijana z myślą o platformach Android i iOS.
 
-1. Install dependencies
+## Technologie
 
-   ```bash
-   npm install
-   ```
+- React Native
+- Expo
+- Expo Router
+- TypeScript
+- pnpm Workspace
 
-2. Start the app
+## Wymagania
 
-   ```bash
-   npx expo start
-   ```
+- Node.js 24 LTS oraz pnpm w wersji określonej w głównym `package.json`.
+- Expo Go zgodne z wersją SDK projektu lub odpowiedni development build.
+- Urządzenie fizyczne albo emulator Androida. Symulator iOS wymaga macOS i Xcode.
+- Uruchomiony backend, gdy testowane funkcje korzystają z REST API.
 
-In the output, you'll find options to open the app in a
+Expo uruchamiamy bezpośrednio na komputerze, poza Dockerem. Backend i baza danych działają w Docker Compose.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Instalacja zależności
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+W głównym katalogu repozytorium (`igneris/`):
 
 ```bash
-npm run reset-project
+pnpm install
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Nie instalujemy zależności osobno w katalogu `apps/mobile`. Projekt korzysta ze wspólnego pliku `pnpm-lock.yaml`.
 
-### Other setup steps
+## Konfiguracja środowiska
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Skopiuj `apps/mobile/.env.example` do `apps/mobile/.env`, jeżeli plik jeszcze nie istnieje. W PowerShellu, z głównego katalogu repozytorium:
 
-## Learn more
+```powershell
+Copy-Item apps/mobile/.env.example apps/mobile/.env
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Przykładowa zawartość pliku `apps/mobile/.env`:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```dotenv
+EXPO_PUBLIC_API_URL=http://localhost:3000
+```
 
-## Join the community
+Adres API należy dopasować do urządzenia, na którym uruchamiana jest aplikacja.
 
-Join our community of developers creating universal apps.
+| Środowisko | Przykładowy adres API |
+| --- | --- |
+| Przeglądarka na komputerze | `http://localhost:3000` |
+| Standardowy emulator Androida | `http://10.0.2.2:3000` |
+| Fizyczny telefon Android lub iPhone | `http://192.168.1.105:3000` |
+| Symulator iOS na komputerze z backendem | `http://localhost:3000` |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Adres `192.168.1.105` jest przykładowy. Na Windowsie rzeczywisty adres IPv4 komputera można sprawdzić poleceniem `ipconfig`. Telefon i komputer powinny znajdować się w tej samej sieci lokalnej, a zapora sieciowa musi zezwalać na połączenie z API i Metro.
+
+Zmienne `EXPO_PUBLIC_*` są dostępne w kodzie aplikacji i nie mogą zawierać sekretów. Lokalnego pliku `.env` nie dodajemy do repozytorium.
+
+## Uruchomienie aplikacji
+
+Wszystkie poniższe polecenia, o ile nie zaznaczono inaczej, wykonuj w głównym katalogu repozytorium.
+
+### Terminal 1 — backend
+
+```bash
+pnpm docker:up
+pnpm docker:watch
+```
+
+Przy pierwszym uruchomieniu środowiska użyj `pnpm docker:build` zamiast `pnpm docker:up`.
+
+### Terminal 2 — aplikacja mobilna
+
+```bash
+pnpm dev:mobile
+```
+
+Expo uruchomi Metro Bundler. Z terminala można otworzyć aplikację na urządzeniu, emulatorze lub w przeglądarce. Na fizycznym telefonie można zeskanować kod QR za pomocą Expo Go, jeśli projekt i jego zależności są z nim zgodne.
+
+Zmiany kodu aplikacji mobilnej obsługuje Fast Refresh, niezależnie od Docker Compose Watch.
+
+## Podstawowe polecenia
+
+| Polecenie | Działanie |
+| --- | --- |
+| `pnpm dev:mobile` | Uruchamia Expo. |
+| `pnpm --filter ./apps/mobile exec expo start --android` | Otwiera aplikację na Androidzie. |
+| `pnpm --filter ./apps/mobile exec expo start --ios` | Otwiera symulator iOS (macOS). |
+| `pnpm --filter ./apps/mobile exec expo start --web` | Uruchamia aplikację w przeglądarce. |
+| `pnpm --filter ./apps/mobile exec expo start --clear` | Uruchamia Metro z wyczyszczonym cache. |
+| `pnpm --filter ./apps/mobile exec expo start --tunnel` | Uruchamia Metro w trybie tunelowym. |
+| `pnpm --filter ./apps/mobile exec expo lint` | Sprawdza kod za pomocą ESLint. |
+| `pnpm --filter ./apps/mobile exec tsc --noEmit` | Sprawdza poprawność typów TypeScript. |
+| `pnpm --filter ./apps/mobile exec expo install --check` | Sprawdza zgodność zależności z SDK Expo. |
+
+Tryb tunelowy dotyczy połączenia z Metro, nie udostępnia automatycznie backendu. Dostęp do API musi być zapewniony osobno.
+
+## Instalacja dodatkowych bibliotek
+
+Biblioteki związane z Expo instalujemy za pomocą `expo install`, aby dobrać wersje zgodne z używanym SDK. Przykład:
+
+```bash
+pnpm --filter ./apps/mobile exec expo install expo-camera
+```
+
+Pozostałe biblioteki można dodawać bezpośrednio przez pnpm:
+
+```bash
+pnpm --filter ./apps/mobile add <nazwa-pakietu>
+```
+
+Powyższe polecenia są przykładami, a nie obowiązkowym etapem instalacji projektu.
+
+## Struktura katalogu
+
+```text
+apps/mobile/
+├── assets/             # Grafiki, ikony i pozostałe zasoby
+├── src/
+│   ├── app/            # Ekrany i nawigacja Expo Router
+│   └── components/     # Komponenty interfejsu
+├── .env.example        # Przykładowa konfiguracja środowiska
+├── app.json            # Konfiguracja Expo
+├── package.json        # Zależności i skrypty
+└── README.md
+```
+
+Expo Router wykorzystuje nawigację opartą na plikach. Ekrany i układy nawigacji znajdują się w `src/app/`.
+
+## Budowanie aplikacji
+
+Docelowo kompilacje aplikacji Android i iOS będą wykonywane za pomocą Expo EAS Build. Aplikacja mobilna nie będzie publikowana jako kontener Docker.
+
+Konfiguracja EAS, profili buildów i podpisywania aplikacji zostanie przygotowana w późniejszym etapie. Na obecnym etapie korzystamy z lokalnego środowiska Expo.
+
+## Stan projektu
+
+Aplikacja jest na etapie przygotowania fundamentu. Konfiguracja adresu API nie oznacza jeszcze, że klient REST API, logowanie i właściwe ekrany biznesowe zostały zaimplementowane.
+
+## Dokumentacja
+
+- [Opis projektu](../../README.md)
+- [Dokumentacja backendu](../server/README.md)
+- [Dokumentacja Expo](https://docs.expo.dev/)
+- [Dokumentacja Expo Router](https://docs.expo.dev/router/introduction/)
+- [Dokumentacja React Native](https://reactnative.dev/docs/getting-started)

@@ -1,132 +1,151 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Igneris — Server
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend aplikacji Igneris, wspierającej zarządzanie działalnością organizacyjną i operacyjną jednostki Ochotniczej Straży Pożarnej (OSP).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Aplikacja serwerowa udostępnia REST API dla klienta mobilnego. Docelowo odpowiada za uwierzytelnianie, zarządzanie członkami, kontrolę terminów badań i szkoleń, ewidencję sprzętu, pojazdów, inwentaryzację oraz generowanie raportów.
 
-## Description
+## Technologie
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js 24 LTS
+- TypeScript (ESM)
+- NestJS
+- PostgreSQL
+- Vitest i Supertest
+- Docker Compose
+- pnpm Workspace
 
-## Project setup
+## Wymagania
+
+- Node.js 24 LTS oraz pnpm w wersji określonej w głównym `package.json`.
+- Docker z Docker Compose (v2, z obsługą Compose Watch i `initial_sync`).
+
+## Instalacja zależności
+
+Wszystkie zależności instalujemy w głównym katalogu repozytorium (`igneris/`), a nie osobno w katalogach aplikacji:
 
 ```bash
-$ pnpm install
+pnpm install
 ```
 
-## Compile and run the project
+## Konfiguracja środowiska
+
+Skopiuj główny plik `.env.example` do `.env`, jeżeli jeszcze nie istnieje. W PowerShellu, z głównego katalogu repozytorium:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+| Zmienna | Znaczenie | Przykład lokalny |
+| --- | --- | --- |
+| `SERVER_PORT` | Port API na komputerze | `3000` |
+| `POSTGRES_DB` | Nazwa bazy danych | `igneris` |
+| `POSTGRES_USER` | Użytkownik bazy danych | `igneris` |
+| `POSTGRES_PASSWORD` | Hasło bazy danych | Wartość z `.env.example` |
+| `POSTGRES_PORT` | Port PostgreSQL na komputerze | `5432` |
+| `ADMINER_PORT` | Port Adminera | `8080` |
+
+Docker Compose przekazuje do backendu zmienne `PORT` oraz `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` i `DATABASE_PASSWORD`.
+
+Plik `.env` nie powinien być wersjonowany. Przykładowe dane dostępowe są przeznaczone wyłącznie do lokalnego środowiska developerskiego.
+
+## Uruchomienie w Dockerze
+
+Zalecaną metodą uruchamiania backendu jest Docker Compose. Poniższe polecenia wykonuj w głównym katalogu repozytorium.
+
+### Pierwsze uruchomienie
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm docker:config
+pnpm docker:build
+pnpm docker:ps
 ```
 
-## Run tests
+### Codzienna praca
 
 ```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+pnpm docker:up
+pnpm docker:watch
 ```
 
-## Deployment
+Compose Watch synchronizuje zmiany kodu backendu z kontenerem. NestJS przeładowuje aplikację po zmianach plików źródłowych. Zmiany zależności objętych regułami Watch powodują przebudowę obrazu.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Podstawowe polecenia
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Polecenie | Działanie |
+| --- | --- |
+| `pnpm docker:up` | Uruchamia środowisko w tle. |
+| `pnpm docker:build` | Buduje obrazy i uruchamia środowisko. |
+| `pnpm docker:watch` | Obserwuje i synchronizuje zmiany kodu. |
+| `pnpm docker:ps` | Wyświetla stan kontenerów. |
+| `pnpm docker:logs` | Wyświetla logi usług. |
+| `pnpm docker:config` | Sprawdza konfigurację Compose. |
+| `pnpm docker:down` | Zatrzymuje i usuwa kontenery środowiska. |
+
+Zakończenie Watch przez `Ctrl+C` nie powinno zatrzymać kontenerów uruchomionych wcześniej w tle. Dane bazy pozostają w wolumenie po `pnpm docker:down`. Nie używaj `docker compose down -v`, jeśli chcesz je zachować.
+
+### Dostęp do usług
+
+| Usługa | Adres / port |
+| --- | --- |
+| REST API | http://localhost:3000 |
+| PostgreSQL | `127.0.0.1:5432` |
+| Adminer | http://localhost:8080 |
+
+Adresy odpowiadają domyślnym portom w `.env.example`. API jest dostępne także w sieci lokalnej na adresie IP komputera (na potrzeby testowania aplikacji mobilnej). Korzystaj z tego środowiska w zaufanej sieci.
+
+W Adminerze wybierz PostgreSQL, jako serwer wpisz `database`, a nazwę bazy, użytkownika i hasło pobierz z głównego `.env`.
+
+## Uruchomienie bez Dockera
+
+Backend można również uruchomić bezpośrednio na komputerze, z głównego katalogu repozytorium:
 
 ```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+pnpm dev:server
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Nie uruchamiaj go jednocześnie z kontenerem backendu na tym samym porcie. Po podłączeniu bazy danych lokalne uruchomienie będzie wymagało ustawienia odpowiednich zmiennych połączenia z PostgreSQL.
 
-## Observability
+## Kompilacja i testy
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+Poniższe polecenia wykonuj z głównego katalogu repozytorium.
 
 ```bash
-$ npx @nestjs/observe link
+# Kompilacja
+pnpm build:server
+
+# Testy jednostkowe
+pnpm test:server
+
+# Testy end-to-end
+pnpm --filter ./apps/server run test:e2e
+
+# Pokrycie kodu testami
+pnpm --filter ./apps/server run test:cov
+
+# Lintowanie
+pnpm --filter ./apps/server run lint
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+Testy end-to-end mogą wymagać dodatkowego środowiska testowego w miarę rozwoju aplikacji.
 
-Or do it by hand:
+## Struktura katalogu
 
-```bash
-$ pnpm install @nestjs/observe
+```text
+apps/server/
+├── src/                # Kod źródłowy backendu
+├── test/               # Testy end-to-end
+├── Dockerfile.dev      # Obraz developerski
+├── package.json        # Zależności i skrypty
+└── README.md
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+## Stan projektu
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+Obecnie przygotowywany jest fundament techniczny backendu. Konfiguracja TypeORM, migracji, mechanizmów bezpieczeństwa i właściwych modułów biznesowych będzie dodawana w kolejnych etapach. Działająca usługa PostgreSQL w Dockerze nie oznacza jeszcze, że backend jest z nią połączony.
 
-## Resources
+## Dokumentacja
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [Opis projektu](../../README.md)
+- [Dokumentacja NestJS](https://docs.nestjs.com/)
+- [Dokumentacja PostgreSQL](https://www.postgresql.org/docs/)
+- [Dokumentacja Docker Compose](https://docs.docker.com/compose/)
