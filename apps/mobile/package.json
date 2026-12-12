@@ -4,6 +4,8 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.1.1",
+    "@igneris/contracts": "workspace:*",
+    "@igneris/shared": "workspace:*",
     "expo": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",

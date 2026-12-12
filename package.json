@@ -3,10 +3,10 @@
 	"version": "0.0.1",
 	"private": true,
 	"scripts": {
-		"dev:server": "pnpm --filter ./apps/server start:dev",
-		"dev:mobile": "pnpm --filter ./apps/mobile start",
-		"build:server": "pnpm --filter ./apps/server build",
-		"test:server": "pnpm --filter ./apps/server test",
+		"build:server": "pnpm build:packages && pnpm --filter ./apps/server build",
+		"dev:server": "pnpm build:packages && pnpm --filter ./apps/server start:dev",
+		"dev:mobile": "pnpm build:packages && pnpm --filter ./apps/mobile start",
+		"test:server": "pnpm build:packages && pnpm --filter ./apps/server exec vitest run",
 		"docker:up": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d",
 		"docker:build": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d --build",
 		"docker:down": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml down",
@@ -22,13 +22,17 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"format:server": "prettier --write apps/server",
-		"format:mobile": "prettier --write apps/mobile"
+		"format:mobile": "prettier --write apps/mobile",
+		"build:packages": "pnpm -r --filter \"./packages/*\" run build",
+		"dev:packages": "pnpm -r --parallel --filter \"./packages/*\" run dev",
+		"typecheck:packages": "pnpm -r --filter \"./packages/*\" run typecheck"
 	},
 	"engines": {
 		"node": ">=24.15.0 <25"
 	},
 	"packageManager": "pnpm@12.21.0",
 	"devDependencies": {
-		"prettier": "^3.10.2"
+		"prettier": "^3.10.2",
+		"typescript": "^6.0.3"
 	}
 }
