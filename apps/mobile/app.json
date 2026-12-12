@@ -1,11 +1,11 @@
 {
 	"expo": {
-		"name": "mobile",
-		"slug": "mobile",
-		"version": "1.0.0",
+		"name": "Igneris",
+		"slug": "igneris",
+		"version": "0.1.0",
 		"orientation": "portrait",
 		"icon": "./assets/images/icon.png",
-		"scheme": "mobile",
+		"scheme": "igneris",
 		"userInterfaceStyle": "automatic",
 		"ios": {
 			"icon": "./assets/expo.icon"
@@ -20,7 +20,7 @@
 			"predictiveBackGestureEnabled": false
 		},
 		"web": {
-			"output": "server",
+			"output": "static",
 			"favicon": "./assets/images/favicon.png"
 		},
 		"plugins": [
