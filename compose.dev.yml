@@ -1,54 +1,63 @@
-
 services:
-  database:
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    database:
+        ports:
+            - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
-  server:
-    build:
-      context: .
-      dockerfile: apps/server/Dockerfile.dev
+    server:
+        build:
+            context: .
+            dockerfile: apps/server/Dockerfile.dev
 
-    environment:
-      NODE_ENV: development
-      PORT: 3000
-      DATABASE_HOST: database
-      DATABASE_PORT: 5432
-      DATABASE_NAME: ${POSTGRES_DB}
-      DATABASE_USER: ${POSTGRES_USER}
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+        environment:
+            NODE_ENV: development
+            PORT: 3000
+            DATABASE_HOST: database
+            DATABASE_PORT: 5432
+            DATABASE_NAME: ${POSTGRES_DB}
+            DATABASE_USER: ${POSTGRES_USER}
+            DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
 
-    ports:
-      - "${SERVER_PORT:-3000}:3000"
+        ports:
+            - "${SERVER_PORT:-3000}:3000"
 
-    depends_on:
-      database:
-        condition: service_healthy
+        depends_on:
+            database:
+                condition: service_healthy
 
-    develop:
-      watch:
-        - action: sync
-          path: ./apps/server
-          target: /app/apps/server
-          initial_sync: true
-          ignore:
-            - node_modules/
-            - dist/
-            - coverage/
-            - package.json
-            - Dockerfile.dev
+        develop:
+            watch:
+                - action: sync
+                  path: ./apps/server
+                  target: /app/apps/server
+                  initial_sync: true
+                  ignore:
+                      - node_modules/
+                      - dist/
+                      - coverage/
+                      - package.json
+                      - Dockerfile.dev
 
-        - action: rebuild
-          path: ./apps/server/package.json
+                - action: rebuild
+                  path: ./apps/server/package.json
 
-        - action: rebuild
-          path: ./package.json
+                - action: rebuild
+                  path: ./package.json
 
-        - action: rebuild
-          path: ./pnpm-lock.yaml
+                - action: rebuild
+                  path: ./pnpm-lock.yaml
 
-        - action: rebuild
-          path: ./pnpm-workspace.yaml
+                - action: rebuild
+                  path: ./pnpm-workspace.yaml
 
-        - action: rebuild
-          path: ./apps/server/Dockerfile.dev
+                - action: rebuild
+                  path: ./apps/server/Dockerfile.dev
+
+                - action: rebuild
+                  path: ./packages
+                  ignore:
+                      - "**/node_modules/"
+                      - "**/dist/"
+                      - "**/*.tsbuildinfo"
+
+                - action: rebuild
+                  path: ./tsconfig.packages.json
