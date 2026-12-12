@@ -4,17 +4,17 @@ Aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostk
 
 ## 1. Informacje ogólne
 
-| Obszar | Informacja |
-| --- | --- |
-| Nazwa projektu | Igneris |
+| Obszar                    | Informacja                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Nazwa projektu            | Igneris                                                                                                 |
 | Temat pracy inżynierskiej | Aplikacja do zarządzania działalnością operacyjną i organizacyjną jednostki Ochotniczej Straży Pożarnej |
-| Typ systemu | Aplikacja mobilna współpracująca z własnym API |
-| Platformy | Android, iOS |
-| Backend | NestJS, TypeScript |
-| Frontend | React Native, Expo |
-| Baza danych | PostgreSQL, TypeORM |
-| Architektura | Modularny monolit, REST API, pnpm monorepo |
-| Status dokumentu | Specyfikacja planowanego zakresu projektu |
+| Typ systemu               | Aplikacja mobilna współpracująca z własnym API                                                          |
+| Platformy                 | Android, iOS                                                                                            |
+| Backend                   | NestJS, TypeScript                                                                                      |
+| Frontend                  | React Native, Expo                                                                                      |
+| Baza danych               | PostgreSQL, TypeORM                                                                                     |
+| Architektura              | Modularny monolit, REST API, pnpm monorepo                                                              |
+| Status dokumentu          | Specyfikacja planowanego zakresu projektu                                                               |
 
 Igneris wspiera codzienną organizację pracy jednostki OSP. System porządkuje informacje o członkach, badaniach, szkoleniach, uprawnieniach, sprzęcie, pojazdach, inwentaryzacjach, wyjazdach i zbiórkach. Umożliwia szybki dostęp do historii wyposażenia, kontrolę terminów oraz przygotowanie raportów PDF.
 
@@ -114,23 +114,23 @@ Przegląda własny profil, własne terminy, przypisane wyposażenie, historię w
 
 Proponowana macierz stanowi punkt wyjścia do szczegółowego SRS. Wszystkie uprawnienia są ograniczone do jednostki użytkownika; dostęp do danych innych osób wymaga odpowiedniego uprawnienia i zakresu.
 
-| Operacja | Administrator | Opiekun | Członek |
-| --- | --- | --- | --- |
-| Zarządzanie kontami i rolami | Tak | Nie | Nie |
-| Zarządzanie członkami | Tak | Nie | Nie |
-| Odczyt profili członków | Tak | Zakres organizacyjny | Własny |
-| Dodawanie i edycja terminów | Tak | Nie | Nie |
-| Odczyt terminów | Tak | Zakres organizacyjny | Własne |
-| Odczyt sprzętu i skanowanie QR | Tak | Tak | Podstawowe dane |
-| Zarządzanie sprzętem, historią i pojazdami | Tak | Nie | Nie |
-| Aktualizacja wyposażenia osobistego | Tak | Zakres organizacyjny | Nie |
-| Przeprowadzanie i zatwierdzanie inwentaryzacji | Tak | Nie | Nie |
-| Odczyt wyjazdów | Tak | Tak | Dane udostępnione |
-| Zarządzanie wyjazdami | Tak | Nie | Nie |
-| Tworzenie zbiórek i edycja obecności | Tak | Zakres organizacyjny | Nie |
-| Odczyt obecności | Tak | Zakres organizacyjny | Własne |
-| Generowanie raportów | Tak | Podstawowe, w swoim zakresie | Nie |
-| Odczyt dziennika audytowego | Tak | Nie | Nie |
+| Operacja                                       | Administrator | Opiekun                      | Członek           |
+| ---------------------------------------------- | ------------- | ---------------------------- | ----------------- |
+| Zarządzanie kontami i rolami                   | Tak           | Nie                          | Nie               |
+| Zarządzanie członkami                          | Tak           | Nie                          | Nie               |
+| Odczyt profili członków                        | Tak           | Zakres organizacyjny         | Własny            |
+| Dodawanie i edycja terminów                    | Tak           | Nie                          | Nie               |
+| Odczyt terminów                                | Tak           | Zakres organizacyjny         | Własne            |
+| Odczyt sprzętu i skanowanie QR                 | Tak           | Tak                          | Podstawowe dane   |
+| Zarządzanie sprzętem, historią i pojazdami     | Tak           | Nie                          | Nie               |
+| Aktualizacja wyposażenia osobistego            | Tak           | Zakres organizacyjny         | Nie               |
+| Przeprowadzanie i zatwierdzanie inwentaryzacji | Tak           | Nie                          | Nie               |
+| Odczyt wyjazdów                                | Tak           | Tak                          | Dane udostępnione |
+| Zarządzanie wyjazdami                          | Tak           | Nie                          | Nie               |
+| Tworzenie zbiórek i edycja obecności           | Tak           | Zakres organizacyjny         | Nie               |
+| Odczyt obecności                               | Tak           | Zakres organizacyjny         | Własne            |
+| Generowanie raportów                           | Tak           | Podstawowe, w swoim zakresie | Nie               |
+| Odczyt dziennika audytowego                    | Tak           | Nie                          | Nie               |
 
 Zakres organizacyjny opiekuna oznacza wyłącznie członków powierzonych mu grup organizacyjnych (np. MDP). Domyślnie brak uprawnienia oznacza odmowę dostępu. Informacje o badaniach są ograniczone do danych potrzebnych do kontroli ich ważności; system nie gromadzi diagnoz ani dokumentacji medycznej. Szczegółowy zakres danych widocznych dla poszczególnych ról wymaga potwierdzenia w SRS.
 
@@ -175,12 +175,12 @@ Przykładowe typy wpisów: badania lekarskie, szkolenie podstawowe, KPP, szkolen
 
 Statusy terminów:
 
-| Status techniczny | Znaczenie |
-| --- | --- |
-| `VALID` | Aktualny |
-| `EXPIRING` | Zbliża się koniec ważności |
-| `EXPIRED` | Termin minął |
-| `NO_EXPIRY` | Wpis nie posiada terminu ważności |
+| Status techniczny | Znaczenie                         |
+| ----------------- | --------------------------------- |
+| `VALID`           | Aktualny                          |
+| `EXPIRING`        | Zbliża się koniec ważności        |
+| `EXPIRED`         | Termin minął                      |
+| `NO_EXPIRY`       | Wpis nie posiada terminu ważności |
 
 Status jest wyliczany na podstawie daty i reguły ustalonej po stronie backendu, a nie ręcznie zmienianym polem. Proponowany próg ostrzegawczy w MVP to 30 dni. Termin ważności jest datą kalendarzową, ważną do końca wskazanego dnia. Brak daty ważności jest dopuszczalny tylko dla wpisów, które faktycznie jej nie wymagają.
 
@@ -199,13 +199,13 @@ Jeden moduł odpowiada za ewidencję sprzętu, identyfikację QR, historię uży
 
 Statusy techniczne sprzętu:
 
-| Status techniczny | Znaczenie |
-| --- | --- |
-| `OPERATIONAL` | Sprawny |
-| `REQUIRES_INSPECTION` | Wymaga kontroli |
-| `DAMAGED` | Uszkodzony |
-| `IN_SERVICE` | W serwisie |
-| `RETIRED` | Wycofany z użycia |
+| Status techniczny     | Znaczenie         |
+| --------------------- | ----------------- |
+| `OPERATIONAL`         | Sprawny           |
+| `REQUIRES_INSPECTION` | Wymaga kontroli   |
+| `DAMAGED`             | Uszkodzony        |
+| `IN_SERVICE`          | W serwisie        |
+| `RETIRED`             | Wycofany z użycia |
 
 Zmiana stanu technicznego oraz zapis odpowiadającego jej zdarzenia historii stanowią jedną operację transakcyjną. Kod QR służy wyłącznie do identyfikacji zasobu; nie zawiera danych osobowych i nie zastępuje autoryzacji.
 
@@ -300,52 +300,52 @@ Historia sprzętu opisuje zdarzenia biznesowe dotyczące wyposażenia, natomiast
 
 Identyfikatory są nadane na nowo po ograniczeniu zakresu pierwotnej specyfikacji. Wymagania oznaczone jako podstawowe składają się na MVP, a uzupełniające są realizowane po jego ukończeniu.
 
-| ID | Wymaganie | Zakres |
-| --- | --- | --- |
-| F01 | Użytkownik może zalogować się, odświeżyć sesję i wylogować się. | Podstawowy |
-| F02 | Administrator może tworzyć, blokować i aktualizować konta oraz przypisywać role. | Podstawowy |
-| F03 | API ogranicza dostęp do operacji i danych na podstawie roli, jednostki i zakresu użytkownika. | Podstawowy |
-| F04 | Administrator może prowadzić ewidencję członków OSP i MDP. | Podstawowy |
-| F05 | Użytkownik może przeglądać profile członków w zakresie swoich uprawnień. | Podstawowy |
-| F06 | Administrator może dodawać, aktualizować i odnawiać wpisy badań, szkoleń i uprawnień. | Podstawowy |
-| F07 | System wylicza status ważności wpisu na podstawie jego daty ważności. | Podstawowy |
-| F08 | Użytkownik może filtrować dostępne terminy według członka, typu i statusu. | Podstawowy |
-| F09 | Administrator może prowadzić ewidencję sprzętu i przypisywać unikalne kody QR. | Podstawowy |
-| F10 | Użytkownik może zeskanować kod QR i otworzyć dostępną kartę sprzętu. | Podstawowy |
-| F11 | Uprawniony użytkownik może przeglądać historię użycia, kontroli, napraw i serwisu sprzętu. | Podstawowy |
-| F12 | Administrator może zarejestrować zdarzenie dotyczące sprzętu, a zmiana stanu jest zapisywana razem z historią. | Podstawowy |
-| F13 | Administrator może prowadzić ewidencję pojazdów i skrytek oraz przypisywać wyposażenie. | Podstawowy |
-| F14 | Administrator może rozpocząć inwentaryzację pojazdu i zweryfikować oczekiwane wyposażenie. | Podstawowy |
-| F15 | Administrator może zatwierdzić kontrolę po sprawdzeniu wszystkich pozycji. | Podstawowy |
-| F16 | System przechowuje historyczne wyniki inwentaryzacji niezależnie od późniejszych zmian wyposażenia. | Podstawowy |
-| F17 | Uprawniony użytkownik może wygenerować i pobrać raport PDF z terminów, historii sprzętu lub inwentaryzacji. | Podstawowy |
-| F18 | Panel główny prezentuje dostępne statystyki, terminy i braki sprzętowe. | Podstawowy |
-| F19 | System rejestruje istotne operacje administracyjne w dzienniku audytowym. | Podstawowy |
-| F20 | Aplikacja informuje o błędach oraz wynikach operacji zapisu. | Podstawowy |
-| F21 | Administrator może ewidencjonować wyjazdy i powiązany z nimi sprzęt. | Uzupełniający |
-| F22 | Użytkownik może przeglądać dostępne zdarzenia i ich lokalizację na mapie. | Uzupełniający |
-| F23 | Administrator lub uprawniony opiekun może tworzyć zbiórki i ćwiczenia oraz prowadzić listy obecności. | Uzupełniający |
-| F24 | Użytkownik może przeglądać dostępne dane o obecnościach. | Uzupełniający |
-| F25 | Uprawniony użytkownik może ewidencjonować wyposażenie osobiste, wypożyczenia i braki członka. | Uzupełniający |
-| F26 | Uprawniony użytkownik może generować raporty obecności i wyposażenia osobistego. | Uzupełniający |
+| ID  | Wymaganie                                                                                                      | Zakres        |
+| --- | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| F01 | Użytkownik może zalogować się, odświeżyć sesję i wylogować się.                                                | Podstawowy    |
+| F02 | Administrator może tworzyć, blokować i aktualizować konta oraz przypisywać role.                               | Podstawowy    |
+| F03 | API ogranicza dostęp do operacji i danych na podstawie roli, jednostki i zakresu użytkownika.                  | Podstawowy    |
+| F04 | Administrator może prowadzić ewidencję członków OSP i MDP.                                                     | Podstawowy    |
+| F05 | Użytkownik może przeglądać profile członków w zakresie swoich uprawnień.                                       | Podstawowy    |
+| F06 | Administrator może dodawać, aktualizować i odnawiać wpisy badań, szkoleń i uprawnień.                          | Podstawowy    |
+| F07 | System wylicza status ważności wpisu na podstawie jego daty ważności.                                          | Podstawowy    |
+| F08 | Użytkownik może filtrować dostępne terminy według członka, typu i statusu.                                     | Podstawowy    |
+| F09 | Administrator może prowadzić ewidencję sprzętu i przypisywać unikalne kody QR.                                 | Podstawowy    |
+| F10 | Użytkownik może zeskanować kod QR i otworzyć dostępną kartę sprzętu.                                           | Podstawowy    |
+| F11 | Uprawniony użytkownik może przeglądać historię użycia, kontroli, napraw i serwisu sprzętu.                     | Podstawowy    |
+| F12 | Administrator może zarejestrować zdarzenie dotyczące sprzętu, a zmiana stanu jest zapisywana razem z historią. | Podstawowy    |
+| F13 | Administrator może prowadzić ewidencję pojazdów i skrytek oraz przypisywać wyposażenie.                        | Podstawowy    |
+| F14 | Administrator może rozpocząć inwentaryzację pojazdu i zweryfikować oczekiwane wyposażenie.                     | Podstawowy    |
+| F15 | Administrator może zatwierdzić kontrolę po sprawdzeniu wszystkich pozycji.                                     | Podstawowy    |
+| F16 | System przechowuje historyczne wyniki inwentaryzacji niezależnie od późniejszych zmian wyposażenia.            | Podstawowy    |
+| F17 | Uprawniony użytkownik może wygenerować i pobrać raport PDF z terminów, historii sprzętu lub inwentaryzacji.    | Podstawowy    |
+| F18 | Panel główny prezentuje dostępne statystyki, terminy i braki sprzętowe.                                        | Podstawowy    |
+| F19 | System rejestruje istotne operacje administracyjne w dzienniku audytowym.                                      | Podstawowy    |
+| F20 | Aplikacja informuje o błędach oraz wynikach operacji zapisu.                                                   | Podstawowy    |
+| F21 | Administrator może ewidencjonować wyjazdy i powiązany z nimi sprzęt.                                           | Uzupełniający |
+| F22 | Użytkownik może przeglądać dostępne zdarzenia i ich lokalizację na mapie.                                      | Uzupełniający |
+| F23 | Administrator lub uprawniony opiekun może tworzyć zbiórki i ćwiczenia oraz prowadzić listy obecności.          | Uzupełniający |
+| F24 | Użytkownik może przeglądać dostępne dane o obecnościach.                                                       | Uzupełniający |
+| F25 | Uprawniony użytkownik może ewidencjonować wyposażenie osobiste, wypożyczenia i braki członka.                  | Uzupełniający |
+| F26 | Uprawniony użytkownik może generować raporty obecności i wyposażenia osobistego.                               | Uzupełniający |
 
 ## 8. Wymagania niefunkcjonalne
 
-| ID | Obszar | Wymaganie |
-| --- | --- | --- |
-| NF01 | Użyteczność | Interfejs powinien być prosty, czytelny i dostosowany do użytkowania na telefonie. |
-| NF02 | Responsywność | Ekrany powinny działać na różnych rozmiarach urządzeń, uwzględniając klawiaturę, obszary bezpieczne oraz czytelne elementy dotykowe. |
-| NF03 | Uwierzytelnianie | Hasła są przechowywane wyłącznie w postaci bezpiecznych skrótów. API korzysta z krótkotrwałych tokenów dostępowych JWT i mechanizmu odnawialnych sesji. |
-| NF04 | Autoryzacja | Każdy chroniony endpoint weryfikuje uprawnienia oraz dostęp do konkretnego zasobu. Ukrycie przycisku w aplikacji nie zastępuje kontroli po stronie API. |
-| NF05 | Ochrona danych | Dane członków, w tym osób niepełnoletnich i informacje o ważności badań, są ograniczone do niezbędnego zakresu. Należy ustalić zasady dostępu, retencji, archiwizacji i podstawę przetwarzania przed użyciem rzeczywistych danych. |
-| NF06 | Spójność | Operacje zmieniające stan sprzętu, jego historię lub wynik inwentaryzacji wykorzystują transakcje oraz ograniczenia integralności bazy. |
-| NF07 | Wydajność | Listy mogą być filtrowane, sortowane i stronicowane po stronie backendu. Zakres odpowiedzi jest ograniczony do danych potrzebnych danemu ekranowi. |
-| NF08 | Odporność na błędy | Aplikacja obsługuje brak połączenia, brak danych, wygasłe sesje i nieudane operacje. Nie potwierdza zapisu, dopóki API go nie zatwierdzi. |
-| NF09 | Raporty | Dokumenty PDF są czytelne, zawierają zakres danych i datę wygenerowania oraz poprawnie wyświetlają polskie znaki. |
-| NF10 | Utrzymanie | Kod jest podzielony na moduły domenowe; zmiany schematu bazy są realizowane za pomocą migracji. |
-| NF11 | Testowalność | Reguły biznesowe, uprawnienia i krytyczne procesy zapisu podlegają automatycznym testom. |
-| NF12 | Komunikacja | Środowisko produkcyjne korzysta z HTTPS; dane uwierzytelniające nie są umieszczane w publicznej konfiguracji aplikacji. |
-| NF13 | Odtwarzanie danych | Baza danych powinna podlegać regularnym kopiom zapasowym; przed wdrożeniem produkcyjnym należy zweryfikować możliwość ich odtworzenia. |
+| ID   | Obszar             | Wymaganie                                                                                                                                                                                                                          |
+| ---- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NF01 | Użyteczność        | Interfejs powinien być prosty, czytelny i dostosowany do użytkowania na telefonie.                                                                                                                                                 |
+| NF02 | Responsywność      | Ekrany powinny działać na różnych rozmiarach urządzeń, uwzględniając klawiaturę, obszary bezpieczne oraz czytelne elementy dotykowe.                                                                                               |
+| NF03 | Uwierzytelnianie   | Hasła są przechowywane wyłącznie w postaci bezpiecznych skrótów. API korzysta z krótkotrwałych tokenów dostępowych JWT i mechanizmu odnawialnych sesji.                                                                            |
+| NF04 | Autoryzacja        | Każdy chroniony endpoint weryfikuje uprawnienia oraz dostęp do konkretnego zasobu. Ukrycie przycisku w aplikacji nie zastępuje kontroli po stronie API.                                                                            |
+| NF05 | Ochrona danych     | Dane członków, w tym osób niepełnoletnich i informacje o ważności badań, są ograniczone do niezbędnego zakresu. Należy ustalić zasady dostępu, retencji, archiwizacji i podstawę przetwarzania przed użyciem rzeczywistych danych. |
+| NF06 | Spójność           | Operacje zmieniające stan sprzętu, jego historię lub wynik inwentaryzacji wykorzystują transakcje oraz ograniczenia integralności bazy.                                                                                            |
+| NF07 | Wydajność          | Listy mogą być filtrowane, sortowane i stronicowane po stronie backendu. Zakres odpowiedzi jest ograniczony do danych potrzebnych danemu ekranowi.                                                                                 |
+| NF08 | Odporność na błędy | Aplikacja obsługuje brak połączenia, brak danych, wygasłe sesje i nieudane operacje. Nie potwierdza zapisu, dopóki API go nie zatwierdzi.                                                                                          |
+| NF09 | Raporty            | Dokumenty PDF są czytelne, zawierają zakres danych i datę wygenerowania oraz poprawnie wyświetlają polskie znaki.                                                                                                                  |
+| NF10 | Utrzymanie         | Kod jest podzielony na moduły domenowe; zmiany schematu bazy są realizowane za pomocą migracji.                                                                                                                                    |
+| NF11 | Testowalność       | Reguły biznesowe, uprawnienia i krytyczne procesy zapisu podlegają automatycznym testom.                                                                                                                                           |
+| NF12 | Komunikacja        | Środowisko produkcyjne korzysta z HTTPS; dane uwierzytelniające nie są umieszczane w publicznej konfiguracji aplikacji.                                                                                                            |
+| NF13 | Odtwarzanie danych | Baza danych powinna podlegać regularnym kopiom zapasowym; przed wdrożeniem produkcyjnym należy zweryfikować możliwość ich odtworzenia.                                                                                             |
 
 ## 9. Technologie
 
@@ -484,43 +484,43 @@ Trasy Expo Router odpowiadają za nawigację. Ekrany, formularze i logika klient
 
 API korzysta z JSON, kodów statusu HTTP i wersjonowanej ścieżki bazowej `/api/v1`. Poniższe endpointy są propozycją kontraktu, nie wykazem już zaimplementowanych tras. Szczegóły zostaną dopracowane podczas przygotowania SRS i implementacji.
 
-| Metoda | Endpoint | Przeznaczenie |
-| --- | --- | --- |
-| POST | `/auth/login` | Rozpoczęcie sesji |
-| POST | `/auth/refresh` | Odnowienie sesji |
-| POST | `/auth/logout` | Zakończenie sesji |
-| GET | `/users/me` | Dane zalogowanego użytkownika |
-| GET, POST | `/users` | Lista i tworzenie kont |
-| PATCH | `/users/:id` | Aktualizacja konta lub roli |
-| GET | `/departments/current` | Dane bieżącej jednostki |
-| GET, POST | `/members` | Lista i tworzenie członków |
-| GET, PATCH | `/members/:id` | Szczegóły i aktualizacja członka |
-| GET | `/qualifications` | Lista terminów z filtrami |
-| GET, POST | `/members/:id/qualifications` | Terminy członka i dodawanie wpisów |
-| PATCH | `/qualifications/:id` | Aktualizacja wpisu |
-| POST | `/qualifications/:id/renew` | Odnowienie z zachowaniem historii |
-| GET, POST | `/equipment` | Lista i dodawanie sprzętu |
-| GET, PATCH | `/equipment/:id` | Karta i aktualizacja danych sprzętu |
-| GET | `/equipment/qr/:code` | Wyszukanie sprzętu na podstawie QR |
-| GET, POST | `/equipment/:id/history` | Historia oraz zapis zdarzenia dotyczącego sprzętu |
-| GET, POST | `/vehicles` | Lista i dodawanie pojazdów |
-| GET, PATCH | `/vehicles/:id` | Szczegóły i aktualizacja pojazdu |
-| GET, POST | `/vehicles/:id/compartments` | Skrytki pojazdu |
-| GET, PUT | `/vehicles/:id/requirements` | Wymagane wyposażenie pojazdu |
-| PUT | `/equipment/:id/assignment` | Zmiana przypisania sprzętu |
-| GET, POST | `/vehicles/:id/inventories` | Historia i rozpoczęcie inwentaryzacji |
-| GET | `/inventories/:id` | Szczegóły inwentaryzacji |
-| PATCH | `/inventories/:id/items/:itemId` | Zapis wyniku sprawdzenia pozycji |
-| POST | `/inventories/:id/complete` | Zatwierdzenie inwentaryzacji |
-| POST | `/reports/pdf` | Wygenerowanie i zwrócenie raportu PDF |
-| GET | `/dashboard` | Statystyki i alerty |
-| GET | `/audit-logs` | Dostęp do dziennika audytowego |
-| GET, POST | `/incidents` | Historia i dodawanie wyjazdów (uzupełniający) |
-| GET, PATCH | `/incidents/:id` | Szczegóły zdarzenia (uzupełniający) |
-| GET, POST | `/meetings` | Lista i tworzenie spotkań (uzupełniający) |
-| GET, PATCH | `/meetings/:id` | Szczegóły spotkania (uzupełniający) |
-| GET, PUT | `/meetings/:id/attendance` | Lista i zapis obecności (uzupełniający) |
-| GET | `/members/:id/equipment` | Wyposażenie osobiste (uzupełniający) |
+| Metoda     | Endpoint                         | Przeznaczenie                                     |
+| ---------- | -------------------------------- | ------------------------------------------------- |
+| POST       | `/auth/login`                    | Rozpoczęcie sesji                                 |
+| POST       | `/auth/refresh`                  | Odnowienie sesji                                  |
+| POST       | `/auth/logout`                   | Zakończenie sesji                                 |
+| GET        | `/users/me`                      | Dane zalogowanego użytkownika                     |
+| GET, POST  | `/users`                         | Lista i tworzenie kont                            |
+| PATCH      | `/users/:id`                     | Aktualizacja konta lub roli                       |
+| GET        | `/departments/current`           | Dane bieżącej jednostki                           |
+| GET, POST  | `/members`                       | Lista i tworzenie członków                        |
+| GET, PATCH | `/members/:id`                   | Szczegóły i aktualizacja członka                  |
+| GET        | `/qualifications`                | Lista terminów z filtrami                         |
+| GET, POST  | `/members/:id/qualifications`    | Terminy członka i dodawanie wpisów                |
+| PATCH      | `/qualifications/:id`            | Aktualizacja wpisu                                |
+| POST       | `/qualifications/:id/renew`      | Odnowienie z zachowaniem historii                 |
+| GET, POST  | `/equipment`                     | Lista i dodawanie sprzętu                         |
+| GET, PATCH | `/equipment/:id`                 | Karta i aktualizacja danych sprzętu               |
+| GET        | `/equipment/qr/:code`            | Wyszukanie sprzętu na podstawie QR                |
+| GET, POST  | `/equipment/:id/history`         | Historia oraz zapis zdarzenia dotyczącego sprzętu |
+| GET, POST  | `/vehicles`                      | Lista i dodawanie pojazdów                        |
+| GET, PATCH | `/vehicles/:id`                  | Szczegóły i aktualizacja pojazdu                  |
+| GET, POST  | `/vehicles/:id/compartments`     | Skrytki pojazdu                                   |
+| GET, PUT   | `/vehicles/:id/requirements`     | Wymagane wyposażenie pojazdu                      |
+| PUT        | `/equipment/:id/assignment`      | Zmiana przypisania sprzętu                        |
+| GET, POST  | `/vehicles/:id/inventories`      | Historia i rozpoczęcie inwentaryzacji             |
+| GET        | `/inventories/:id`               | Szczegóły inwentaryzacji                          |
+| PATCH      | `/inventories/:id/items/:itemId` | Zapis wyniku sprawdzenia pozycji                  |
+| POST       | `/inventories/:id/complete`      | Zatwierdzenie inwentaryzacji                      |
+| POST       | `/reports/pdf`                   | Wygenerowanie i zwrócenie raportu PDF             |
+| GET        | `/dashboard`                     | Statystyki i alerty                               |
+| GET        | `/audit-logs`                    | Dostęp do dziennika audytowego                    |
+| GET, POST  | `/incidents`                     | Historia i dodawanie wyjazdów (uzupełniający)     |
+| GET, PATCH | `/incidents/:id`                 | Szczegóły zdarzenia (uzupełniający)               |
+| GET, POST  | `/meetings`                      | Lista i tworzenie spotkań (uzupełniający)         |
+| GET, PATCH | `/meetings/:id`                  | Szczegóły spotkania (uzupełniający)               |
+| GET, PUT   | `/meetings/:id/attendance`       | Lista i zapis obecności (uzupełniający)           |
+| GET        | `/members/:id/equipment`         | Wyposażenie osobiste (uzupełniający)              |
 
 Chronione endpointy wymagają nagłówka:
 
@@ -543,35 +543,35 @@ Model relacyjny wykorzystuje pojedyncze identyfikatory `id` typu UUID. Nie stosu
 
 ### 12.1. Encje podstawowe
 
-| Encja | Odpowiedzialność | Przykładowe pola (poza `id`) |
-| --- | --- | --- |
-| `Department` | Jednostka OSP | `name`, `address` |
-| `User` | Konto aplikacyjne | `departmentId`, `memberId` (opcjonalne), `email`, `passwordHash`, `role`, `status` |
-| `Session` | Odnawialna sesja użytkownika | `userId`, `refreshTokenHash`, `expiresAt`, `revokedAt` |
-| `Member` | Profil członka jednostki | `departmentId`, `firstName`, `lastName`, `birthDate`, `joinedAt`, `membershipType`, `function`, `status` |
-| `MemberGroup` | Grupa organizacyjna | `departmentId`, `name` |
-| `GroupMembership` | Przynależność członka do grupy | `groupId`, `memberId` |
-| `GroupSupervisor` | Zakres dostępu opiekuna | `groupId`, `userId` |
-| `Qualification` | Badanie, szkolenie lub uprawnienie | `memberId`, `type`, `name`, `issuedAt`, `validUntil`, `supersedesId` (opcjonalne) |
-| `Equipment` | Ewidencjonowany element wyposażenia | `departmentId`, `name`, `category`, `qrCode`, `technicalStatus` |
-| `EquipmentAssignment` | Aktualna lokalizacja lub przypisanie sprzętu | `equipmentId`, `vehicleId`, `compartmentId`, `memberId`, `locationDescription` (zależnie od rodzaju przypisania) |
-| `EquipmentHistory` | Zdarzenie z historii technicznej | `equipmentId`, `type`, `occurredAt`, `recordedByUserId`, `responsibleMemberId` (opcjonalne), `conditionBefore`, `conditionAfter`, `description` |
-| `Vehicle` | Pojazd jednostki | `departmentId`, `name`, `registrationNumber` |
-| `VehicleCompartment` | Skrytka pojazdu | `vehicleId`, `name` |
-| `VehicleEquipmentRequirement` | Oczekiwany element wyposażenia pojazdu | `vehicleId`, `equipmentId`, `compartmentId` (opcjonalne) |
-| `VehicleInventory` | Kontrola pojazdu | `vehicleId`, `status`, `checkedByUserId`, `startedAt`, `completedAt`, `notes` |
-| `VehicleInventoryItem` | Wynik kontroli pojedynczej pozycji | `inventoryId`, `equipmentId`, `equipmentNameSnapshot`, `compartmentNameSnapshot`, `presenceStatus`, `observedCondition`, `notes` |
-| `AuditLog` | Zapis istotnej operacji w systemie | `departmentId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `occurredAt` |
+| Encja                         | Odpowiedzialność                             | Przykładowe pola (poza `id`)                                                                                                                    |
+| ----------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Department`                  | Jednostka OSP                                | `name`, `address`                                                                                                                               |
+| `User`                        | Konto aplikacyjne                            | `departmentId`, `memberId` (opcjonalne), `email`, `passwordHash`, `role`, `status`                                                              |
+| `Session`                     | Odnawialna sesja użytkownika                 | `userId`, `refreshTokenHash`, `expiresAt`, `revokedAt`                                                                                          |
+| `Member`                      | Profil członka jednostki                     | `departmentId`, `firstName`, `lastName`, `birthDate`, `joinedAt`, `membershipType`, `function`, `status`                                        |
+| `MemberGroup`                 | Grupa organizacyjna                          | `departmentId`, `name`                                                                                                                          |
+| `GroupMembership`             | Przynależność członka do grupy               | `groupId`, `memberId`                                                                                                                           |
+| `GroupSupervisor`             | Zakres dostępu opiekuna                      | `groupId`, `userId`                                                                                                                             |
+| `Qualification`               | Badanie, szkolenie lub uprawnienie           | `memberId`, `type`, `name`, `issuedAt`, `validUntil`, `supersedesId` (opcjonalne)                                                               |
+| `Equipment`                   | Ewidencjonowany element wyposażenia          | `departmentId`, `name`, `category`, `qrCode`, `technicalStatus`                                                                                 |
+| `EquipmentAssignment`         | Aktualna lokalizacja lub przypisanie sprzętu | `equipmentId`, `vehicleId`, `compartmentId`, `memberId`, `locationDescription` (zależnie od rodzaju przypisania)                                |
+| `EquipmentHistory`            | Zdarzenie z historii technicznej             | `equipmentId`, `type`, `occurredAt`, `recordedByUserId`, `responsibleMemberId` (opcjonalne), `conditionBefore`, `conditionAfter`, `description` |
+| `Vehicle`                     | Pojazd jednostki                             | `departmentId`, `name`, `registrationNumber`                                                                                                    |
+| `VehicleCompartment`          | Skrytka pojazdu                              | `vehicleId`, `name`                                                                                                                             |
+| `VehicleEquipmentRequirement` | Oczekiwany element wyposażenia pojazdu       | `vehicleId`, `equipmentId`, `compartmentId` (opcjonalne)                                                                                        |
+| `VehicleInventory`            | Kontrola pojazdu                             | `vehicleId`, `status`, `checkedByUserId`, `startedAt`, `completedAt`, `notes`                                                                   |
+| `VehicleInventoryItem`        | Wynik kontroli pojedynczej pozycji           | `inventoryId`, `equipmentId`, `equipmentNameSnapshot`, `compartmentNameSnapshot`, `presenceStatus`, `observedCondition`, `notes`                |
+| `AuditLog`                    | Zapis istotnej operacji w systemie           | `departmentId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `occurredAt`                                                             |
 
 ### 12.2. Encje uzupełniające
 
-| Encja | Odpowiedzialność | Przykładowe pola (poza `id`) |
-| --- | --- | --- |
-| `Incident` | Wyjazd lub zdarzenie | `departmentId`, `occurredAt`, `type`, `address`, `description`, `latitude`, `longitude`, `createdByUserId` |
-| `Meeting` | Zbiórka lub ćwiczenia | `departmentId`, `title`, `type`, `scheduledAt`, `leaderMemberId`, `createdByUserId` |
-| `Attendance` | Obecność członka na spotkaniu | `meetingId`, `memberId`, `status`, `updatedByUserId` |
-| `PersonalEquipmentRequirement` | Wymagany lub opcjonalny rodzaj wyposażenia osobistego | `departmentId`, `name`, `category`, `required` |
-| `EquipmentLoan` | Wypożyczenie elementu członkowi | `equipmentId`, `memberId`, `loanedAt`, `returnedAt` |
+| Encja                          | Odpowiedzialność                                      | Przykładowe pola (poza `id`)                                                                               |
+| ------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `Incident`                     | Wyjazd lub zdarzenie                                  | `departmentId`, `occurredAt`, `type`, `address`, `description`, `latitude`, `longitude`, `createdByUserId` |
+| `Meeting`                      | Zbiórka lub ćwiczenia                                 | `departmentId`, `title`, `type`, `scheduledAt`, `leaderMemberId`, `createdByUserId`                        |
+| `Attendance`                   | Obecność członka na spotkaniu                         | `meetingId`, `memberId`, `status`, `updatedByUserId`                                                       |
+| `PersonalEquipmentRequirement` | Wymagany lub opcjonalny rodzaj wyposażenia osobistego | `departmentId`, `name`, `category`, `required`                                                             |
+| `EquipmentLoan`                | Wypożyczenie elementu członkowi                       | `equipmentId`, `memberId`, `loanedAt`, `returnedAt`                                                        |
 
 Po wdrożeniu modułów uzupełniających `EquipmentHistory` może zawierać opcjonalne powiązanie z `Incident` lub `Meeting`. Model wyposażenia osobistego wymaga także powiązania sprzętu z odpowiednim rodzajem wymaganego wyposażenia. Encje `Report`, `Locker` i `Activity` nie są wymagane w podstawowej wersji systemu: raporty są generowane na żądanie, przypisania osobiste stanowią część ewidencji sprzętu, a punktacja aktywności została usunięta.
 
@@ -630,13 +630,13 @@ Ograniczenia unikalności i relacji są egzekwowane na poziomie bazy danych, a d
 
 Proponowana dolna nawigacja aplikacji:
 
-| Zakładka | Zawartość |
-| --- | --- |
-| Start | Panel główny, statystyki i alerty |
-| Członkowie | Ewidencja członków, profile i terminy; dla członka własny profil |
-| Sprzęt | Lista sprzętu, skaner QR i historia techniczna |
-| Pojazdy | Pojazdy, skrytki i inwentaryzacje |
-| Więcej | Raporty, konto, administracja kontami, a następnie wyjazdy i zbiórki |
+| Zakładka   | Zawartość                                                            |
+| ---------- | -------------------------------------------------------------------- |
+| Start      | Panel główny, statystyki i alerty                                    |
+| Członkowie | Ewidencja członków, profile i terminy; dla członka własny profil     |
+| Sprzęt     | Lista sprzętu, skaner QR i historia techniczna                       |
+| Pojazdy    | Pojazdy, skrytki i inwentaryzacje                                    |
+| Więcej     | Raporty, konto, administracja kontami, a następnie wyjazdy i zbiórki |
 
 Dostęp do zakładek i akcji zależy od roli użytkownika. Skaner QR powinien być dostępny bez konieczności przechodzenia przez kilka ekranów. Formularze wyświetlają błędy walidacji, a operacje zapisu i generowania raportów informują o swoim stanie.
 
@@ -651,15 +651,15 @@ Dostęp do zakładek i akcji zależy od roli użytkownika. Skaner QR powinien by
 
 Kolorystyka zachowana z pierwotnego projektu:
 
-| Element | Kolor |
-| --- | --- |
-| Tło aplikacji | `#EEF0FA` |
-| Tekst główny | `#26313D` |
-| Tekst pomocniczy | `#7A8491` |
-| Kolor główny | `#B8001D` |
-| Kolor akcentu | `#D90822` |
-| Tło kart | `#FFFFFF` |
-| Obramowanie kart | `#E3E7EF` |
+| Element            | Kolor     |
+| ------------------ | --------- |
+| Tło aplikacji      | `#EEF0FA` |
+| Tekst główny       | `#26313D` |
+| Tekst pomocniczy   | `#7A8491` |
+| Kolor główny       | `#B8001D` |
+| Kolor akcentu      | `#D90822` |
+| Tło kart           | `#FFFFFF` |
+| Obramowanie kart   | `#E3E7EF` |
 | Delikatny czerwony | `#F8DDE1` |
 
 Kontrast poszczególnych kombinacji kolorów należy zweryfikować podczas projektowania ekranów.
@@ -770,23 +770,23 @@ MVP można uznać za ukończone, gdy wszystkie wymagania podstawowe F01–F20 s�
 
 ## 17. Plan realizacji
 
-| ID | Etap | Zakres |
-| --- | --- | --- |
-| IGN-T01 | Fundament projektu | Monorepo, NestJS, Expo, PostgreSQL, konfiguracja środowiska, kontrakty i CI |
-| IGN-T02 | Uwierzytelnianie | Konta, sesje, role, autoryzacja i podstawowe testy bezpieczeństwa |
-| IGN-T03 | Jednostka i członkowie | Model jednostki, profile, grupy organizacyjne i zakresy dostępu |
-| IGN-T04 | Kwalifikacje | Badania, szkolenia, uprawnienia, terminy i filtry |
-| IGN-T05 | Ewidencja sprzętu | Model sprzętu, identyfikatory, statusy i karta sprzętu |
-| IGN-T06 | Historia sprzętu i QR | Rejestrowanie zdarzeń, transakcje, skaner w aplikacji mobilnej |
-| IGN-T07 | Pojazdy | Ewidencja, skrytki, przypisania i wymagane wyposażenie |
-| IGN-T08 | Inwentaryzacja | Lista kontrolna, weryfikacja, zatwierdzenie i historia |
-| IGN-T09 | Raporty PDF | Raporty terminów, historii sprzętu i inwentaryzacji |
-| IGN-T10 | Panel główny | Statystyki, alerty i podsumowania |
-| IGN-T11 | Audyt | Uzupełnienie rejestrowania operacji i weryfikacja dostępu |
-| IGN-T12 | Weryfikacja MVP | Testy integracyjne i E2E, bezpieczeństwo, UX oraz dokumentacja |
-| IGN-T13 | Wyjazdy | Rejestr zdarzeń i mapa (uzupełniający) |
-| IGN-T14 | Zbiórki i obecności | Spotkania, ćwiczenia i raport obecności (uzupełniający) |
-| IGN-T15 | Wyposażenie osobiste | Przypisania, wypożyczenia, braki i raporty (uzupełniający) |
+| ID      | Etap                   | Zakres                                                                      |
+| ------- | ---------------------- | --------------------------------------------------------------------------- |
+| IGN-T01 | Fundament projektu     | Monorepo, NestJS, Expo, PostgreSQL, konfiguracja środowiska, kontrakty i CI |
+| IGN-T02 | Uwierzytelnianie       | Konta, sesje, role, autoryzacja i podstawowe testy bezpieczeństwa           |
+| IGN-T03 | Jednostka i członkowie | Model jednostki, profile, grupy organizacyjne i zakresy dostępu             |
+| IGN-T04 | Kwalifikacje           | Badania, szkolenia, uprawnienia, terminy i filtry                           |
+| IGN-T05 | Ewidencja sprzętu      | Model sprzętu, identyfikatory, statusy i karta sprzętu                      |
+| IGN-T06 | Historia sprzętu i QR  | Rejestrowanie zdarzeń, transakcje, skaner w aplikacji mobilnej              |
+| IGN-T07 | Pojazdy                | Ewidencja, skrytki, przypisania i wymagane wyposażenie                      |
+| IGN-T08 | Inwentaryzacja         | Lista kontrolna, weryfikacja, zatwierdzenie i historia                      |
+| IGN-T09 | Raporty PDF            | Raporty terminów, historii sprzętu i inwentaryzacji                         |
+| IGN-T10 | Panel główny           | Statystyki, alerty i podsumowania                                           |
+| IGN-T11 | Audyt                  | Uzupełnienie rejestrowania operacji i weryfikacja dostępu                   |
+| IGN-T12 | Weryfikacja MVP        | Testy integracyjne i E2E, bezpieczeństwo, UX oraz dokumentacja              |
+| IGN-T13 | Wyjazdy                | Rejestr zdarzeń i mapa (uzupełniający)                                      |
+| IGN-T14 | Zbiórki i obecności    | Spotkania, ćwiczenia i raport obecności (uzupełniający)                     |
+| IGN-T15 | Wyposażenie osobiste   | Przypisania, wypożyczenia, braki i raporty (uzupełniający)                  |
 
 Aplikacja mobilna jest rozwijana modułowo wraz z API. Mechanizmy bezpieczeństwa, migracje, testy i podstawowy zapis audytowy powstają od początku, a nie dopiero podczas końcowego etapu weryfikacji. Przed implementacją należy opracować szczegółowe SRS i kryteria akceptacji dla poszczególnych zadań.
 

@@ -14,6 +14,4 @@ if (existsSync(envFile)) {
 
 const environment = validateEnvironment(process.env);
 
-export default new DataSource(
-  createDatabaseOptions(environment),
-);
+export default new DataSource(createDatabaseOptions(environment));

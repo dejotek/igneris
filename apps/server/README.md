@@ -35,14 +35,14 @@ Skopiuj główny plik `.env.example` do `.env`, jeżeli jeszcze nie istnieje. W 
 Copy-Item .env.example .env
 ```
 
-| Zmienna | Znaczenie | Przykład lokalny |
-| --- | --- | --- |
-| `SERVER_PORT` | Port API na komputerze | `3000` |
-| `POSTGRES_DB` | Nazwa bazy danych | `igneris` |
-| `POSTGRES_USER` | Użytkownik bazy danych | `igneris` |
-| `POSTGRES_PASSWORD` | Hasło bazy danych | Wartość z `.env.example` |
-| `POSTGRES_PORT` | Port PostgreSQL na komputerze | `5432` |
-| `ADMINER_PORT` | Port Adminera | `8080` |
+| Zmienna             | Znaczenie                     | Przykład lokalny         |
+| ------------------- | ----------------------------- | ------------------------ |
+| `SERVER_PORT`       | Port API na komputerze        | `3000`                   |
+| `POSTGRES_DB`       | Nazwa bazy danych             | `igneris`                |
+| `POSTGRES_USER`     | Użytkownik bazy danych        | `igneris`                |
+| `POSTGRES_PASSWORD` | Hasło bazy danych             | Wartość z `.env.example` |
+| `POSTGRES_PORT`     | Port PostgreSQL na komputerze | `5432`                   |
+| `ADMINER_PORT`      | Port Adminera                 | `8080`                   |
 
 Docker Compose przekazuje do backendu zmienne `PORT` oraz `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` i `DATABASE_PASSWORD`.
 
@@ -71,25 +71,25 @@ Compose Watch synchronizuje zmiany kodu backendu z kontenerem. NestJS przeładow
 
 ### Podstawowe polecenia
 
-| Polecenie | Działanie |
-| --- | --- |
-| `pnpm docker:up` | Uruchamia środowisko w tle. |
-| `pnpm docker:build` | Buduje obrazy i uruchamia środowisko. |
-| `pnpm docker:watch` | Obserwuje i synchronizuje zmiany kodu. |
-| `pnpm docker:ps` | Wyświetla stan kontenerów. |
-| `pnpm docker:logs` | Wyświetla logi usług. |
-| `pnpm docker:config` | Sprawdza konfigurację Compose. |
-| `pnpm docker:down` | Zatrzymuje i usuwa kontenery środowiska. |
+| Polecenie            | Działanie                                |
+| -------------------- | ---------------------------------------- |
+| `pnpm docker:up`     | Uruchamia środowisko w tle.              |
+| `pnpm docker:build`  | Buduje obrazy i uruchamia środowisko.    |
+| `pnpm docker:watch`  | Obserwuje i synchronizuje zmiany kodu.   |
+| `pnpm docker:ps`     | Wyświetla stan kontenerów.               |
+| `pnpm docker:logs`   | Wyświetla logi usług.                    |
+| `pnpm docker:config` | Sprawdza konfigurację Compose.           |
+| `pnpm docker:down`   | Zatrzymuje i usuwa kontenery środowiska. |
 
 Zakończenie Watch przez `Ctrl+C` nie powinno zatrzymać kontenerów uruchomionych wcześniej w tle. Dane bazy pozostają w wolumenie po `pnpm docker:down`. Nie używaj `docker compose down -v`, jeśli chcesz je zachować.
 
 ### Dostęp do usług
 
-| Usługa | Adres / port |
-| --- | --- |
-| REST API | http://localhost:3000 |
-| PostgreSQL | `127.0.0.1:5432` |
-| Adminer | http://localhost:8080 |
+| Usługa     | Adres / port          |
+| ---------- | --------------------- |
+| REST API   | http://localhost:3000 |
+| PostgreSQL | `127.0.0.1:5432`      |
+| Adminer    | http://localhost:8080 |
 
 Adresy odpowiadają domyślnym portom w `.env.example`. API jest dostępne także w sieci lokalnej na adresie IP komputera (na potrzeby testowania aplikacji mobilnej). Korzystaj z tego środowiska w zaufanej sieci.
 

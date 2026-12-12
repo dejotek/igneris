@@ -47,12 +47,12 @@ EXPO_PUBLIC_API_URL=http://localhost:3000
 
 Adres API należy dopasować do urządzenia, na którym uruchamiana jest aplikacja.
 
-| Środowisko | Przykładowy adres API |
-| --- | --- |
-| Przeglądarka na komputerze | `http://localhost:3000` |
-| Standardowy emulator Androida | `http://10.0.2.2:3000` |
-| Fizyczny telefon Android lub iPhone | `http://192.168.1.105:3000` |
-| Symulator iOS na komputerze z backendem | `http://localhost:3000` |
+| Środowisko                              | Przykładowy adres API       |
+| --------------------------------------- | --------------------------- |
+| Przeglądarka na komputerze              | `http://localhost:3000`     |
+| Standardowy emulator Androida           | `http://10.0.2.2:3000`      |
+| Fizyczny telefon Android lub iPhone     | `http://192.168.1.105:3000` |
+| Symulator iOS na komputerze z backendem | `http://localhost:3000`     |
 
 Adres `192.168.1.105` jest przykładowy. Na Windowsie rzeczywisty adres IPv4 komputera można sprawdzić poleceniem `ipconfig`. Telefon i komputer powinny znajdować się w tej samej sieci lokalnej, a zapora sieciowa musi zezwalać na połączenie z API i Metro.
 
@@ -83,16 +83,16 @@ Zmiany kodu aplikacji mobilnej obsługuje Fast Refresh, niezależnie od Docker C
 
 ## Podstawowe polecenia
 
-| Polecenie | Działanie |
-| --- | --- |
-| `pnpm dev:mobile` | Uruchamia Expo. |
-| `pnpm --filter ./apps/mobile exec expo start --android` | Otwiera aplikację na Androidzie. |
-| `pnpm --filter ./apps/mobile exec expo start --ios` | Otwiera symulator iOS (macOS). |
-| `pnpm --filter ./apps/mobile exec expo start --web` | Uruchamia aplikację w przeglądarce. |
-| `pnpm --filter ./apps/mobile exec expo start --clear` | Uruchamia Metro z wyczyszczonym cache. |
-| `pnpm --filter ./apps/mobile exec expo start --tunnel` | Uruchamia Metro w trybie tunelowym. |
-| `pnpm --filter ./apps/mobile exec expo lint` | Sprawdza kod za pomocą ESLint. |
-| `pnpm --filter ./apps/mobile exec tsc --noEmit` | Sprawdza poprawność typów TypeScript. |
+| Polecenie                                               | Działanie                                |
+| ------------------------------------------------------- | ---------------------------------------- |
+| `pnpm dev:mobile`                                       | Uruchamia Expo.                          |
+| `pnpm --filter ./apps/mobile exec expo start --android` | Otwiera aplikację na Androidzie.         |
+| `pnpm --filter ./apps/mobile exec expo start --ios`     | Otwiera symulator iOS (macOS).           |
+| `pnpm --filter ./apps/mobile exec expo start --web`     | Uruchamia aplikację w przeglądarce.      |
+| `pnpm --filter ./apps/mobile exec expo start --clear`   | Uruchamia Metro z wyczyszczonym cache.   |
+| `pnpm --filter ./apps/mobile exec expo start --tunnel`  | Uruchamia Metro w trybie tunelowym.      |
+| `pnpm --filter ./apps/mobile exec expo lint`            | Sprawdza kod za pomocą ESLint.           |
+| `pnpm --filter ./apps/mobile exec tsc --noEmit`         | Sprawdza poprawność typów TypeScript.    |
 | `pnpm --filter ./apps/mobile exec expo install --check` | Sprawdza zgodność zależności z SDK Expo. |
 
 Tryb tunelowy dotyczy połączenia z Metro, nie udostępnia automatycznie backendu. Dostęp do API musi być zapewniony osobno.

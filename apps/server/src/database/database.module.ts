@@ -10,16 +10,11 @@ import { createDatabaseOptions } from './database.options.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         createDatabaseOptions({
-          DATABASE_HOST:
-            config.getOrThrow<string>('DATABASE_HOST'),
-          DATABASE_PORT:
-            config.getOrThrow<number>('DATABASE_PORT'),
-          DATABASE_NAME:
-            config.getOrThrow<string>('DATABASE_NAME'),
-          DATABASE_USER:
-            config.getOrThrow<string>('DATABASE_USER'),
-          DATABASE_PASSWORD:
-            config.getOrThrow<string>('DATABASE_PASSWORD'),
+          DATABASE_HOST: config.getOrThrow<string>('DATABASE_HOST'),
+          DATABASE_PORT: config.getOrThrow<number>('DATABASE_PORT'),
+          DATABASE_NAME: config.getOrThrow<string>('DATABASE_NAME'),
+          DATABASE_USER: config.getOrThrow<string>('DATABASE_USER'),
+          DATABASE_PASSWORD: config.getOrThrow<string>('DATABASE_PASSWORD'),
         }),
     }),
   ],
