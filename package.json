@@ -1,22 +1,34 @@
 {
-  "name": "igneris",
-  "version": "0.0.1",
-  "private": true,
-  "scripts": {
-    "dev:server": "pnpm --filter ./apps/server start:dev",
-    "dev:mobile": "pnpm --filter ./apps/mobile start",
-    "build:server": "pnpm --filter ./apps/server build",
-    "test:server": "pnpm --filter ./apps/server test",
-    "docker:up": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d",
-    "docker:build": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d --build",
-    "docker:down": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml down",
-    "docker:watch": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml watch --no-up",
-    "docker:logs": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml logs -f",
-    "docker:ps": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml ps",
-    "docker:config": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml config --quiet"
-  },
-  "engines": {
-    "node": ">=24.15.0 <25"
-  },
-  "packageManager": "pnpm@12.21.0"
+	"name": "igneris",
+	"version": "0.0.1",
+	"private": true,
+	"scripts": {
+		"dev:server": "pnpm --filter ./apps/server start:dev",
+		"dev:mobile": "pnpm --filter ./apps/mobile start",
+		"build:server": "pnpm --filter ./apps/server build",
+		"test:server": "pnpm --filter ./apps/server test",
+		"docker:up": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d",
+		"docker:build": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml up -d --build",
+		"docker:down": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml down",
+		"docker:watch": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml watch --no-up",
+		"docker:logs": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml logs -f",
+		"docker:ps": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml ps",
+		"docker:config": "docker compose -f compose.yml -f compose.dev.yml -f compose.tools.yml config --quiet",
+		"db:generate": "pnpm --filter ./apps/server run migration:generate",
+		"db:create": "pnpm --filter ./apps/server run migration:create",
+		"db:migrate": "pnpm --filter ./apps/server run migration:run",
+		"db:revert": "pnpm --filter ./apps/server run migration:revert",
+		"db:status": "pnpm --filter ./apps/server run migration:show",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"format:server": "prettier --write apps/server",
+		"format:mobile": "prettier --write apps/mobile"
+	},
+	"engines": {
+		"node": ">=24.15.0 <25"
+	},
+	"packageManager": "pnpm@12.21.0",
+	"devDependencies": {
+		"prettier": "^3.10.2"
+	}
 }

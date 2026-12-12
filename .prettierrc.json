@@ -1,0 +1,15 @@
+{
+    "arrowParens": "avoid",
+    "bracketSameLine": false,
+    "bracketSpacing": true,
+    "jsxSingleQuote": false,
+    "printWidth": 100,
+    "semi": true,
+    "singleQuote": false,
+    "tabWidth": 4,
+    "useTabs": true,
+    "endOfLine": "lf",
+    "trailingComma": "all",
+    "quoteProps": "consistent",
+    "singleAttributePerLine": true
+}
