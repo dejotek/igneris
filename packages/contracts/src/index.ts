@@ -1,3 +1,5 @@
+export * from "./auth.js";
+
 export interface HealthResponse {
 	status: "ok";
 }
