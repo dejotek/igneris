@@ -126,7 +126,37 @@ pnpm --filter ./apps/server run test:cov
 pnpm --filter ./apps/server run lint
 ```
 
-Testy end-to-end mogą wymagać dodatkowego środowiska testowego w miarę rozwoju aplikacji.
+Testy integracyjne PostgreSQL w zestawie `test:e2e` wykonują operacje destrukcyjne na schemacie (czyszczenie schematu, migracje `up`/`down`) i wymagają jawnej konfiguracji wydzielonej bazy testowej przez zmienne `TEST_DATABASE_*` (plik `apps/server/.env.test` lub zmienne środowiskowe). Testy nie korzystają automatycznie z poświadczeń `DATABASE_*` i odrzucają bazę, której nazwa nie kończy się na `_test`.
+
+### Przygotowanie lokalnej bazy testowej PostgreSQL
+
+Należy utworzyć wydzielonego użytkownika testowego bez uprawnień superusera i bez dostępu do bazy developerskiej `igneris`, a następnie utworzyć bazę testową `igneris_test` należącą do tego użytkownika:
+
+```sql
+CREATE ROLE igneris_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT
+  PASSWORD 'igneris_test_password';
+
+REVOKE ALL ON DATABASE igneris FROM PUBLIC;
+REVOKE ALL ON DATABASE igneris FROM igneris_test;
+
+CREATE DATABASE igneris_test OWNER igneris_test;
+```
+
+Następnie należy skopiować szablon konfiguracji testowej w katalogu `apps/server`:
+
+```powershell
+Copy-Item apps/server/.env.test.example apps/server/.env.test
+```
+
+Plik `apps/server/.env.test` jest ignorowany przez Git i służy wyłącznie lokalnym testom integracyjnym.
+
+| Zmienna                  | Znaczenie                              | Przykład lokalny              |
+| ------------------------ | -------------------------------------- | ----------------------------- |
+| `TEST_DATABASE_HOST`     | Adres hosta testowego PostgreSQL       | `localhost`                   |
+| `TEST_DATABASE_PORT`     | Port testowego PostgreSQL              | `5432`                        |
+| `TEST_DATABASE_NAME`     | Nazwa bazy testowej (końcówka `_test`) | `igneris_test`                |
+| `TEST_DATABASE_USER`     | Wydzielony użytkownik testowy          | `igneris_test`                |
+| `TEST_DATABASE_PASSWORD` | Hasło użytkownika testowego            | Wartość z `.env.test.example` |
 
 ## Struktura katalogu
 
