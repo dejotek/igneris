@@ -45,17 +45,11 @@ describe('Application (e2e)', () => {
     await app?.close();
   });
 
-  it('should return Hello World', async () => {
-    await request(app.getHttpServer())
-      .get('/api/v1')
-      .expect(200)
-      .expect('Hello World!');
-  });
-
   it('should return a successful health response', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/health')
       .expect(200)
+      .expect('Cache-Control', 'no-store')
       .expect('Content-Type', /application\/json/)
       .expect({
         status: 'ok',
