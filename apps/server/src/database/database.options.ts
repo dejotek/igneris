@@ -6,6 +6,7 @@ import { Session } from '../modules/auth/entities/session.entity.js';
 import { VerificationCode } from '../modules/auth/entities/verification-code.entity.js';
 import { Department } from '../modules/departments/entities/department.entity.js';
 import { User } from '../modules/users/entities/user.entity.js';
+import { SafeDatabaseLogger } from './safe-database.logger.js';
 
 export const DATABASE_ENTITIES = [
   Department,
@@ -45,5 +46,6 @@ export function createDatabaseOptions(
     synchronize: false,
     migrationsRun: false,
     logging: ['error'],
+    logger: new SafeDatabaseLogger(),
   };
 }

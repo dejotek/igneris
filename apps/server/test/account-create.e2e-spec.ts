@@ -1,10 +1,19 @@
 import 'reflect-metadata';
+import { Logger as NestLogger } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserRole, UserStatus } from '@igneris/contracts';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   CliCancelledError,
   runAccountCreateCli,
@@ -169,62 +178,81 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
     }
   });
 
-  it('prevents duplicate normalized emails both sequentially and concurrently', async () => {
-    const department = await departmentsService.create({
-      name: 'OSP Duplikat',
-    });
+  it('prevents duplicate normalized emails both sequentially and concurrently without leaking hashes in TypeORM error logs', async () => {
+    const loggerErrorSpy = vi
+      .spyOn(NestLogger.prototype, 'error')
+      .mockImplementation(() => undefined);
 
-    const validPassword = 'bezpieczne haslo testowe 123';
+    try {
+      const department = await departmentsService.create({
+        name: 'OSP Duplikat',
+      });
 
-    await usersService.createAccount({
-      departmentId: department.id,
-      email: 'Unique.User@Example.Test',
-      password: validPassword,
-      role: UserRole.MEMBER,
-    });
+      const validPassword = 'bezpieczne haslo testowe 123';
 
-    await expect(
-      usersService.createAccount({
+      await usersService.createAccount({
         departmentId: department.id,
-        email: '  unique.user@example.test  ',
+        email: 'Unique.User@Example.Test',
         password: validPassword,
         role: UserRole.MEMBER,
-      }),
-    ).rejects.toSatisfy(
-      (error: unknown) =>
-        error instanceof ApiException &&
-        error.getStatus() === 409 &&
-        error.body.code === 'EMAIL_ALREADY_EXISTS',
-    );
+      });
 
-    const concurrentResults = await Promise.allSettled([
-      usersService.createAccount({
-        departmentId: department.id,
-        email: 'Race.User@Example.Test',
-        password: validPassword,
-        role: UserRole.MEMBER,
-      }),
-      usersService.createAccount({
-        departmentId: department.id,
-        email: '  race.user@example.test ',
-        password: validPassword,
-        role: UserRole.MEMBER,
-      }),
-    ]);
+      await expect(
+        usersService.createAccount({
+          departmentId: department.id,
+          email: '  unique.user@example.test  ',
+          password: validPassword,
+          role: UserRole.MEMBER,
+        }),
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          error instanceof ApiException &&
+          error.getStatus() === 409 &&
+          error.body.code === 'EMAIL_ALREADY_EXISTS',
+      );
 
-    const fulfilled = concurrentResults.filter(
-      (result) => result.status === 'fulfilled',
-    );
-    const rejected = concurrentResults.filter(
-      (result) => result.status === 'rejected',
-    );
+      expect(loggerErrorSpy).toHaveBeenCalled();
+      const loggedText = loggerErrorSpy.mock.calls
+        .map((args) => args.map(String).join(' '))
+        .join('\n');
 
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toBeInstanceOf(ApiException);
-    expect((rejected[0].reason as ApiException).body.code).toBe(
-      'EMAIL_ALREADY_EXISTS',
-    );
+      expect(loggedText).toContain('code=23505');
+      expect(loggedText).toContain('constraint=uq_users_email');
+      expect(loggedText).not.toContain(validPassword);
+      expect(loggedText).not.toContain('$argon2id$');
+      expect(loggedText).not.toContain('unique.user@example.test');
+
+      const concurrentResults = await Promise.allSettled([
+        usersService.createAccount({
+          departmentId: department.id,
+          email: 'Race.User@Example.Test',
+          password: validPassword,
+          role: UserRole.MEMBER,
+        }),
+        usersService.createAccount({
+          departmentId: department.id,
+          email: '  race.user@example.test ',
+          password: validPassword,
+          role: UserRole.MEMBER,
+        }),
+      ]);
+
+      const fulfilled = concurrentResults.filter(
+        (result) => result.status === 'fulfilled',
+      );
+      const rejected = concurrentResults.filter(
+        (result) => result.status === 'rejected',
+      );
+
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].reason).toBeInstanceOf(ApiException);
+      expect((rejected[0].reason as ApiException).body.code).toBe(
+        'EMAIL_ALREADY_EXISTS',
+      );
+    } finally {
+      loggerErrorSpy.mockRestore();
+    }
   });
 
   it('rolls back department creation atomically when account creation fails', async () => {
