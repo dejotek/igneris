@@ -7,6 +7,7 @@ import {
   PASSWORD_MIN_LENGTH,
 } from '@igneris/shared';
 import { ApiException } from '../common/exceptions/api.exception.js';
+import type { AuthService } from '../modules/auth/auth.service.js';
 import type {
   CreateDepartmentInput,
   DepartmentSummary,
@@ -40,6 +41,7 @@ export interface AccountCreateCliIo {
 export interface AccountCreateCliDependencies {
   departmentsService: DepartmentsService;
   usersService: UsersService;
+  authService: Pick<AuthService, 'issueAndSendEmailVerificationCode'>;
   databaseTarget: CliDatabaseTarget;
 }
 
@@ -48,6 +50,7 @@ export type AccountCreateCliResult =
       status: 'created';
       department: DepartmentSummary;
       account: AccountSummary;
+      verificationEmailSent: boolean;
     }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
@@ -169,7 +172,8 @@ export async function runAccountCreateCli(
   dependencies: AccountCreateCliDependencies,
   io: AccountCreateCliIo,
 ): Promise<AccountCreateCliResult> {
-  const { departmentsService, usersService, databaseTarget } = dependencies;
+  const { departmentsService, usersService, authService, databaseTarget } =
+    dependencies;
 
   try {
     io.print('=== Igneris — tworzenie konta (CLI) ===');
@@ -268,6 +272,11 @@ export async function runAccountCreateCli(
       });
     }
 
+    const delivery = await authService.issueAndSendEmailVerificationCode(
+      savedAccount.id,
+      savedAccount.email,
+    );
+
     io.print('');
     io.print('Konto zostało pomyślnie utworzone.');
     io.print(`ID konta:    ${savedAccount.id}`);
@@ -275,14 +284,22 @@ export async function runAccountCreateCli(
     io.print(`E-mail:      ${savedAccount.email}`);
     io.print(`Rola:        ${savedAccount.role}`);
     io.print(`Status:      ${savedAccount.status}`);
-    io.print(
-      'Uwaga: konto jest automatycznie zaakceptowane, ale wymaga potwierdzenia adresu e-mail przed logowaniem. Wysyłka wiadomości e-mail zostanie dodana w IGN-T02-C.',
-    );
+
+    if (delivery.sent) {
+      io.print(
+        'Kod potwierdzenia adresu e-mail został wysłany. Konto stanie się aktywne po potwierdzeniu adresu e-mail.',
+      );
+    } else {
+      io.printError(
+        'Uwaga: konto zostało zapisane, ale nie udało się wysłać wiadomości e-mail z kodem weryfikacyjnym. Kod można wysłać ponownie przez POST /api/v1/auth/resend-verification-code.',
+      );
+    }
 
     return {
       status: 'created',
       department: savedDepartment,
       account: savedAccount,
+      verificationEmailSent: delivery.sent,
     };
   } catch (error) {
     if (error instanceof CliCancelledError) {

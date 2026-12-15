@@ -15,3 +15,12 @@ export enum VerificationCodePurpose {
 	EMAIL_VERIFICATION = "EMAIL_VERIFICATION",
 	PASSWORD_RESET = "PASSWORD_RESET",
 }
+
+export interface AuthMessageResponse {
+	message: string;
+}
+
+export interface VerifyEmailResponse {
+	status: UserStatus;
+	message: string;
+}

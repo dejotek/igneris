@@ -35,16 +35,25 @@ Skopiuj główny plik `.env.example` do `.env`, jeżeli jeszcze nie istnieje. W 
 Copy-Item .env.example .env
 ```
 
-| Zmienna             | Znaczenie                     | Przykład lokalny         |
-| ------------------- | ----------------------------- | ------------------------ |
-| `SERVER_PORT`       | Port API na komputerze        | `3000`                   |
-| `POSTGRES_DB`       | Nazwa bazy danych             | `igneris`                |
-| `POSTGRES_USER`     | Użytkownik bazy danych        | `igneris`                |
-| `POSTGRES_PASSWORD` | Hasło bazy danych             | Wartość z `.env.example` |
-| `POSTGRES_PORT`     | Port PostgreSQL na komputerze | `5432`                   |
-| `ADMINER_PORT`      | Port Adminera                 | `8080`                   |
+| Zmienna                         | Znaczenie                                                     | Przykład lokalny         |
+| ------------------------------- | ------------------------------------------------------------- | ------------------------ |
+| `SERVER_PORT`                   | Port API na komputerze                                        | `3000`                   |
+| `POSTGRES_DB`                   | Nazwa bazy danych                                             | `igneris`                |
+| `POSTGRES_USER`                 | Użytkownik bazy danych                                        | `igneris`                |
+| `POSTGRES_PASSWORD`             | Hasło bazy danych                                             | Wartość z `.env.example` |
+| `POSTGRES_PORT`                 | Port PostgreSQL na komputerze                                 | `5432`                   |
+| `ADMINER_PORT`                  | Port Adminera                                                 | `8080`                   |
+| `MAILPIT_SMTP_PORT`             | Port SMTP Mailpit na komputerze                               | `1025`                   |
+| `MAILPIT_UI_PORT`               | Port panelu WWW Mailpit na komputerze                         | `8025`                   |
+| `VERIFICATION_CODE_HMAC_SECRET` | Sekret serwerowy HMAC-SHA256 (min. 32 bajty)                  | Wartość z `.env.example` |
+| `SMTP_HOST`                     | Adres serwera SMTP (`mailpit` w Docker, `localhost` lokalnie) | `mailpit` / `localhost`  |
+| `SMTP_PORT`                     | Port serwera SMTP                                             | `1025`                   |
+| `SMTP_SECURE`                   | Implicit TLS (`true` np. dla portu 465)                       | `false`                  |
+| `SMTP_REQUIRE_TLS`              | Wymuszenie STARTTLS (bez wyłączania weryfikacji certyfikatów) | `false`                  |
+| `SMTP_USER` / `SMTP_PASSWORD`   | Opcjonalne poświadczenia SMTP (puste dla Mailpit)             | Puste lokalnie           |
+| `SMTP_FROM`                     | Adres nadawcy wiadomości                                      | `no-reply@igneris.local` |
 
-Docker Compose przekazuje do backendu zmienne `PORT` oraz `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` i `DATABASE_PASSWORD`.
+Docker Compose przekazuje do backendu zmienne `PORT`, `DATABASE_*`, `VERIFICATION_CODE_HMAC_SECRET` oraz `SMTP_*` (domyślnie `SMTP_HOST=mailpit`). Przy uruchamianiu backendu lokalnie poza Dockerem plik `apps/server/.env` (na podstawie `apps/server/.env.example`) powinien wskazywać `SMTP_HOST=localhost`. Uruchomienie aplikacji nie wymaga działającego serwera SMTP.
 
 Plik `.env` nie powinien być wersjonowany. Przykładowe dane dostępowe są przeznaczone wyłącznie do lokalnego środowiska developerskiego.
 
@@ -85,11 +94,13 @@ Zakończenie Watch przez `Ctrl+C` nie powinno zatrzymać kontenerów uruchomiony
 
 ### Dostęp do usług
 
-| Usługa     | Adres / port          |
-| ---------- | --------------------- |
-| REST API   | http://localhost:3000 |
-| PostgreSQL | `127.0.0.1:5432`      |
-| Adminer    | http://localhost:8080 |
+| Usługa       | Adres / port          |
+| ------------ | --------------------- |
+| REST API     | http://localhost:3000 |
+| PostgreSQL   | `127.0.0.1:5432`      |
+| Adminer      | http://localhost:8080 |
+| Mailpit UI   | http://localhost:8025 |
+| Mailpit SMTP | `127.0.0.1:1025`      |
 
 Adresy odpowiadają domyślnym portom w `.env.example`. API jest dostępne także w sieci lokalnej na adresie IP komputera (na potrzeby testowania aplikacji mobilnej). Korzystaj z tego środowiska w zaufanej sieci.
 
@@ -119,7 +130,23 @@ Najważniejsze zasady działania komendy:
 - Hasło jest ukryte podczas wpisywania, musi mieć od 15 do 128 znaków Unicode (bez automatycznego przycinania) i jest haszowane algorytmem Argon2id (`m=19456 KiB`, `t=2`, `p=1`).
 - Przed zapisem wyświetlane jest podsumowanie (docelowa baza danych bez poświadczeń, jednostka, znormalizowany adres e-mail, rola) i wymagane jest wyraźne potwierdzenie.
 - Jeżeli w bazie nie ma jeszcze żadnej jednostki, operator może potwierdzić jej utworzenie — jednostka i konto są wówczas zapisywane atomowo w jednej transakcji. Jeżeli istnieje wiele jednostek, operacja zostaje przerwana.
-- Konto utworzone przez CLI otrzymuje `status = PENDING`, `approvedAt = <bieżąca data>`, `approvedById = null` oraz `emailVerifiedAt = null` — wymaga potwierdzenia adresu e-mail (wysyłka wiadomości zostanie dodana w `IGN-T02-C`).
+- Konto utworzone przez CLI otrzymuje `status = PENDING`, `approvedAt = <bieżąca data>`, `approvedById = null` oraz `emailVerifiedAt = null`. Po zapisaniu konta komenda generuje i wysyła kod weryfikacyjny (bez wyświetlania go w terminalu). W razie błędu SMTP konto zostaje zachowane w bazie, a operator otrzymuje informację o możliwości ponownego wysłania kodu przez `POST /api/v1/auth/resend-verification-code`. Po potwierdzeniu adresu e-mail konto utworzone przez CLI przechodzi do stanu `ACTIVE`.
+
+## Rejestracja i weryfikacja adresu e-mail (Mailpit)
+
+Backend udostępnia publiczne endpointy chronione limitami żądań (`@nestjs/throttler`):
+
+- `POST /api/v1/auth/register` (`5/min`, HTTP 202) — rejestracja konta `MEMBER` / `PENDING` i wysłanie 6-cyfrowego kodu ważnego 10 minut.
+- `POST /api/v1/auth/verify-email` (`10/min`, HTTP 200) — potwierdzenie adresu e-mail (wymaga e-maila, hasła i kodu; maks. 5 błędnych prób).
+- `POST /api/v1/auth/resend-verification-code` (`5/min`, HTTP 202) — ponowne wysłanie kodu (odstęp 60 s, maks. 5 kodów na godzinę).
+
+### Ręczna weryfikacja procesu rejestracji z Mailpit
+
+1. Upewnij się, że w `.env` (dla Dockera) lub `apps/server/.env` (dla uruchomienia lokalnego) ustawiono `VERIFICATION_CODE_HMAC_SECRET` (min. 32 bajty) oraz zmienne `SMTP_*`.
+2. Uruchom środowisko z narzędziami developerskimi (`pnpm docker:up`) i wykonaj migracje (`pnpm db:migrate`).
+3. Otwórz interfejs Mailpit pod adresem `http://localhost:8025`.
+4. Wyślij żądanie `POST http://localhost:3000/api/v1/auth/register` z `email` i `password` (15–128 znaków) — zweryfikuj odpowiedź HTTP `202`.
+5. Odczytaj 6-cyfrowy kod z wiadomości w Mailpit i wyślij `POST http://localhost:3000/api/v1/auth/verify-email` z `email`, `password` i `code` — dla rejestracji publicznej konto otrzyma `emailVerifiedAt` i pozostanie w statusie `PENDING` (do akceptacji administratora), a dla konta utworzonego przez `pnpm account:create` przejdzie do statusu `ACTIVE`.
 
 ## Kompilacja i testy
 

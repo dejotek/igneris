@@ -5,6 +5,7 @@ import { stdin, stdout } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { AuthService } from '../modules/auth/auth.service.js';
 import { DepartmentsService } from '../modules/departments/departments.service.js';
 import { UsersService } from '../modules/users/users.service.js';
 import {
@@ -249,6 +250,7 @@ async function main(): Promise<void> {
     const configService = app.get(ConfigService);
     const departmentsService = app.get(DepartmentsService);
     const usersService = app.get(UsersService);
+    const authService = app.get(AuthService);
 
     const io: AccountCreateCliIo = {
       ask: (prompt) =>
@@ -263,6 +265,7 @@ async function main(): Promise<void> {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: configService.getOrThrow<string>('DATABASE_HOST'),
           port: configService.getOrThrow<number>('DATABASE_PORT'),

@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import { Logger as NestLogger } from '@nestjs/common';
 import type { INestApplicationContext } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserRole, UserStatus } from '@igneris/contracts';
 import { DataSource } from 'typeorm';
@@ -23,10 +25,13 @@ import { ApiException } from '../src/common/exceptions/api.exception.js';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
+import { AuthService } from '../src/modules/auth/auth.service.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
 import { DepartmentsModule } from '../src/modules/departments/departments.module.js';
 import { DepartmentsService } from '../src/modules/departments/departments.service.js';
 import { Department } from '../src/modules/departments/entities/department.entity.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
+import type { SendEmailVerificationCodeInput } from '../src/modules/mail/mail.service.js';
 import { User } from '../src/modules/users/entities/user.entity.js';
 import { UsersModule } from '../src/modules/users/users.module.js';
 import { UsersService } from '../src/modules/users/users.service.js';
@@ -86,12 +91,31 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
   let dataSource: DataSource;
   let departmentsService: DepartmentsService;
   let usersService: UsersService;
+  let authService: AuthService;
   let passwordService: PasswordService;
+  const sentEmails: SendEmailVerificationCodeInput[] = [];
+  let shouldFailSmtp = false;
   const testDbEnv = getTestDatabaseEnvironment();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [
+            () => ({
+              VERIFICATION_CODE_HMAC_SECRET:
+                'test_verification_hmac_secret_min_32_bytes_value',
+              SMTP_HOST: 'localhost',
+              SMTP_PORT: 1025,
+              SMTP_SECURE: false,
+              SMTP_REQUIRE_TLS: false,
+              SMTP_FROM: 'no-reply@igneris.local',
+            }),
+          ],
+        }),
+        ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         TypeOrmModule.forRoot({
           ...createDatabaseOptions(testDbEnv),
           migrations: [CreateAuthModel1797258420228],
@@ -101,7 +125,19 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
         DepartmentsModule,
         UsersModule,
       ],
-    }).compile();
+    })
+      .overrideProvider(MailService)
+      .useValue({
+        sendEmailVerificationCode: async (
+          input: SendEmailVerificationCodeInput,
+        ) => {
+          if (shouldFailSmtp) {
+            throw new Error('SMTP unavailable');
+          }
+          sentEmails.push(input);
+        },
+      })
+      .compile();
 
     app = moduleRef;
     await app.init();
@@ -109,6 +145,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
     dataSource = app.get(DataSource);
     departmentsService = app.get(DepartmentsService);
     usersService = app.get(UsersService);
+    authService = app.get(AuthService);
     passwordService = app.get(PasswordService);
 
     await assertConnectedToTestDatabase(dataSource);
@@ -121,6 +158,8 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
   });
 
   beforeEach(async () => {
+    sentEmails.length = 0;
+    shouldFailSmtp = false;
     await dataSource.query(`
       TRUNCATE TABLE
         verification_codes,
@@ -297,6 +336,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: testDbEnv.DATABASE_HOST,
           port: testDbEnv.DATABASE_PORT,
@@ -311,6 +351,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       return;
     }
 
+    expect(result.verificationEmailSent).toBe(true);
     expect(result.department.name).toBe('OSP Pierwsza');
     expect(result.department.address).toBe('ul. Remizowa 10');
     expect(result.account.email).toBe('admin.first@example.test');
@@ -319,6 +360,9 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
     expect(result.account.approvedAt).toBeInstanceOf(Date);
     expect(result.account.approvedById).toBeNull();
     expect(result.account.emailVerifiedAt).toBeNull();
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].to).toBe('admin.first@example.test');
+    expect(sentEmails[0].code).toMatch(/^\d{6}$/);
 
     const storedUser = await dataSource
       .getRepository(User)
@@ -335,13 +379,51 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
     expect(allMessages).toContain(
       `${testDbEnv.DATABASE_HOST}:${testDbEnv.DATABASE_PORT}/${testDbEnv.DATABASE_NAME}`,
     );
-    expect(allMessages).toContain('IGN-T02-C');
+    expect(allMessages).not.toContain(sentEmails[0].code);
     expect(allMessages).not.toContain(rawPassword);
     expect(allMessages).not.toContain(rawPassword.trim());
     expect(allMessages).not.toContain(storedUser.passwordHash);
     expect(allMessages).not.toContain('$argon2id$');
     expect(allMessages).not.toContain(testDbEnv.DATABASE_PASSWORD);
     expect(allMessages).not.toContain(`user=${testDbEnv.DATABASE_USER}`);
+  });
+
+  it('preserves account created via CLI when SMTP fails and informs operator without showing code', async () => {
+    await departmentsService.create({ name: 'OSP SMTP Fail' });
+    shouldFailSmtp = true;
+
+    const password = 'bezpieczne haslo operatora 12345';
+    const scripted = createScriptedIo(
+      ['smtp-fail@example.test', 'ADMIN', 't'],
+      [password, password],
+    );
+
+    const result = await runAccountCreateCli(
+      {
+        departmentsService,
+        usersService,
+        authService,
+        databaseTarget: {
+          host: testDbEnv.DATABASE_HOST,
+          port: testDbEnv.DATABASE_PORT,
+          database: testDbEnv.DATABASE_NAME,
+        },
+      },
+      scripted.io,
+    );
+
+    expect(result.status).toBe('created');
+    if (result.status !== 'created') {
+      return;
+    }
+
+    expect(result.verificationEmailSent).toBe(false);
+    expect(
+      await dataSource
+        .getRepository(User)
+        .findOneBy({ email: 'smtp-fail@example.test' }),
+    ).not.toBeNull();
+    expect(scripted.errors.join('\n')).toContain('resend-verification-code');
   });
 
   it('uses existing single department via CLI and refuses operation when multiple departments exist', async () => {
@@ -357,6 +439,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: testDbEnv.DATABASE_HOST,
           port: testDbEnv.DATABASE_PORT,
@@ -379,6 +462,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: testDbEnv.DATABASE_HOST,
           port: testDbEnv.DATABASE_PORT,
@@ -402,6 +486,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: testDbEnv.DATABASE_HOST,
           port: testDbEnv.DATABASE_PORT,
@@ -424,6 +509,7 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
       {
         departmentsService,
         usersService,
+        authService,
         databaseTarget: {
           host: testDbEnv.DATABASE_HOST,
           port: testDbEnv.DATABASE_PORT,

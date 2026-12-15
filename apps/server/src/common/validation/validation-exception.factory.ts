@@ -16,6 +16,10 @@ const VALIDATION_MESSAGES: Record<string, string> = {
   min: 'Wartość jest za mała.',
   max: 'Wartość jest za duża.',
   isEnum: 'Niedozwolona wartość.',
+  matches: 'Nieprawidłowy format wartości.',
+  isIgnerisEmail: 'Nieprawidłowy adres e-mail.',
+  isIgnerisPassword: 'Hasło musi zawierać od 15 do 128 znaków.',
+  maxPasswordLength: 'Hasło może zawierać maksymalnie 128 znaków.',
   whitelistValidation: 'Niedozwolone pole.',
 };
 
