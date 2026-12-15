@@ -45,3 +45,14 @@ export interface RefreshResponse {
 	refreshToken: string;
 	expiresIn: number;
 }
+
+export interface UserListItemResponse {
+	id: string;
+	email: string;
+	role: UserRole;
+	status: UserStatus;
+	emailVerifiedAt: string | null;
+	approvedAt: string | null;
+	approvedById: string | null;
+	createdAt: string;
+}

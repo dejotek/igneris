@@ -148,6 +148,18 @@ Backend udostępnia endpointy uwierzytelniania chronione domyślnie globalnym `J
 - `POST /api/v1/auth/reset-password` (`@Public`, `5/min`, HTTP 204) — zmienia hasło po weryfikacji kodu `PASSWORD_RESET`, unieważnia wszystkie sesje oraz pozostałe niewykorzystane kody resetowania i weryfikacji e-maila; nie aktywuje konta ani nie wydaje tokenów.
 - `POST /api/v1/auth/change-password` (wymaga Bearer JWT, `5/min`, HTTP 204) — zmienia hasło po weryfikacji aktualnego hasła i unieważnia wszystkie sesje użytkownika oraz niewykorzystane kody resetowania.
 
+### Administracja kontami (`ADMIN`)
+
+Wszystkie trasy administracyjne wymagają uwierzytelnionego konta z rolą `ADMIN` i są ograniczone do jednostki administratora:
+
+- `GET /api/v1/users` (HTTP 200) — lista kont jednostki z wyłączeniem `PENDING`.
+- `GET /api/v1/users/pending` (HTTP 200) — lista potwierdzonych zgłoszeń (`status = PENDING`, `emailVerifiedAt != null`, `approvedAt = null`).
+- `POST /api/v1/users/:id/approve` (HTTP 204) — akceptacja zgłoszenia (`ACTIVE`, `approvedAt`, `approvedById`).
+- `POST /api/v1/users/:id/reject` (HTTP 204) — odrzucenie zgłoszenia (`REJECTED`, rekord pozostaje w bazie).
+- `POST /api/v1/users/:id/block` (HTTP 204) — blokada aktywnego konta (`BLOCKED`), unieważnienie jego sesji oraz niewykorzystanych kodów resetowania hasła (z zakazem samoblokady i ochroną ostatniego administratora).
+- `POST /api/v1/users/:id/unblock` (HTTP 204) — odblokowanie zablokowanego, wcześniej zaakceptowanego konta (`ACTIVE`, bez przywracania starych sesji).
+- `PATCH /api/v1/users/:id/role` (HTTP 204) — zmiana roli aktywnego konta (`ADMIN` / `SUPERVISOR` / `MEMBER`), z unieważnieniem jego sesji, zakazem zmiany własnej roli i ochroną ostatniego administratora.
+
 ## Kompilacja i testy
 
 Poniższe polecenia wykonuj z głównego katalogu repozytorium.
