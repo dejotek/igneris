@@ -10,25 +10,61 @@ describe('validateEnvironment', () => {
     DATABASE_NAME: 'igneris',
     DATABASE_USER: 'igneris',
     DATABASE_PASSWORD: 'test-password',
+    VERIFICATION_CODE_HMAC_SECRET: 'a'.repeat(32),
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: '1025',
+    SMTP_SECURE: 'false',
+    SMTP_REQUIRE_TLS: 'false',
+    SMTP_USER: '',
+    SMTP_PASSWORD: '',
+    SMTP_FROM: 'no-reply@igneris.local',
   };
 
-  it('should validate a correct configuration', () => {
+  it('should validate a correct configuration without SMTP auth', () => {
     const result = validateEnvironment(validConfig);
 
     expect(result.PORT).toBe(3000);
     expect(result.DATABASE_PORT).toBe(5432);
     expect(result.DATABASE_NAME).toBe('igneris');
+    expect(result.SMTP_HOST).toBe('localhost');
+    expect(result.SMTP_PORT).toBe(1025);
+    expect(result.SMTP_SECURE).toBe(false);
+    expect(result.SMTP_REQUIRE_TLS).toBe(false);
+    expect(result.SMTP_USER).toBeUndefined();
+    expect(result.SMTP_PASSWORD).toBeUndefined();
   });
 
-  it('should use default application and database ports', () => {
+  it('should validate a configuration with SMTP authentication and TLS enabled', () => {
+    const result = validateEnvironment({
+      ...validConfig,
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_REQUIRE_TLS: 'true',
+      SMTP_USER: 'smtp-user',
+      SMTP_PASSWORD: 'smtp-password',
+    });
+
+    expect(result.SMTP_PORT).toBe(587);
+    expect(result.SMTP_REQUIRE_TLS).toBe(true);
+    expect(result.SMTP_USER).toBe('smtp-user');
+    expect(result.SMTP_PASSWORD).toBe('smtp-password');
+  });
+
+  it('should use default application, database, and SMTP ports', () => {
     const result = validateEnvironment({
       ...validConfig,
       PORT: undefined,
       DATABASE_PORT: undefined,
+      SMTP_PORT: undefined,
+      SMTP_SECURE: undefined,
+      SMTP_REQUIRE_TLS: undefined,
     });
 
     expect(result.PORT).toBe(3000);
     expect(result.DATABASE_PORT).toBe(5432);
+    expect(result.SMTP_PORT).toBe(1025);
+    expect(result.SMTP_SECURE).toBe(false);
+    expect(result.SMTP_REQUIRE_TLS).toBe(false);
   });
 
   it('should reject an invalid application port', () => {
@@ -74,5 +110,50 @@ describe('validateEnvironment', () => {
         NODE_ENV: 'invalid',
       }),
     ).toThrow('NODE_ENV');
+  });
+
+  it('should reject HMAC secret shorter than 32 bytes without exposing secret value', () => {
+    const shortSecret = 'too-short-secret-12345';
+
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        VERIFICATION_CODE_HMAC_SECRET: shortSecret,
+      }),
+    ).toThrow('VERIFICATION_CODE_HMAC_SECRET');
+
+    try {
+      validateEnvironment({
+        ...validConfig,
+        VERIFICATION_CODE_HMAC_SECRET: shortSecret,
+      });
+    } catch (error) {
+      expect((error as Error).message).not.toContain(shortSecret);
+    }
+  });
+
+  it('should reject incomplete SMTP auth credentials and invalid SMTP_FROM', () => {
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        SMTP_USER: 'smtp-user',
+        SMTP_PASSWORD: '',
+      }),
+    ).toThrow('SMTP_PASSWORD');
+
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        SMTP_USER: '',
+        SMTP_PASSWORD: 'smtp-password',
+      }),
+    ).toThrow('SMTP_USER');
+
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        SMTP_FROM: 'invalid-sender',
+      }),
+    ).toThrow('SMTP_FROM');
   });
 });
