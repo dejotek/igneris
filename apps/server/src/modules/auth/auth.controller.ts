@@ -35,10 +35,13 @@ import { AuthService } from './auth.service.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from './decorators/current-user.decorator.js';
 import { Public } from './decorators/public.decorator.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResendVerificationCodeDto } from './dto/resend-verification-code.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 
 const ONE_MINUTE_MS = 60_000;
@@ -310,5 +313,112 @@ export class AuthController {
       status: user.status,
       departmentId: user.departmentId,
     };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: ONE_MINUTE_MS } })
+  @ApiOperation({
+    summary: 'Wysłanie jednorazowego kodu resetowania hasła',
+  })
+  @ApiAcceptedResponse({
+    description: 'Żądanie odzyskiwania hasła zostało przyjęte.',
+    schema: {
+      example: {
+        message:
+          'Jeśli konto kwalifikuje się do odzyskiwania hasła, wysłaliśmy kod resetowania na podany adres e-mail.',
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description: 'Błąd walidacji danych wejściowych.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Przekroczono limit żądań.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto): Promise<AuthMessageResponse> {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 5, ttl: ONE_MINUTE_MS } })
+  @ApiOperation({
+    summary: 'Ustawienie nowego hasła za pomocą kodu resetowania',
+  })
+  @ApiNoContentResponse({
+    description: 'Hasło zostało zmienione, a wszystkie sesje unieważnione.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Nieprawidłowe dane lub kod resetowania hasła.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Przekroczono limit żądań.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    return this.authService.resetPassword(dto);
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 5, ttl: ONE_MINUTE_MS } })
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Zmiana hasła aktualnie zalogowanego użytkownika',
+  })
+  @ApiNoContentResponse({
+    description: 'Hasło zostało zmienione, a wszystkie sesje unieważnione.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Nieprawidłowe aktualne hasło lub błąd walidacji.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Brak ważnego tokena dostępowego lub aktywnej sesji.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Przekroczono limit żądań.',
+    content: {
+      'application/problem+json': {
+        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
+      },
+    },
+  })
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<void> {
+    return this.authService.changePassword(user.id, dto);
   }
 }

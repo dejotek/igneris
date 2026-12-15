@@ -31,13 +31,17 @@ import {
   SESSION_TTL_MS,
 } from './auth.constants.js';
 import type { AccessTokenPayload } from './auth.constants.js';
+import type { ChangePasswordDto } from './dto/change-password.dto.js';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { ResendVerificationCodeDto } from './dto/resend-verification-code.dto.js';
+import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 import type { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { Session } from './entities/session.entity.js';
+import { VerificationCode } from './entities/verification-code.entity.js';
 import { PasswordService } from './password.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
@@ -46,6 +50,9 @@ const REGISTER_ACCEPTED_MESSAGE =
 
 const RESEND_ACCEPTED_MESSAGE =
   'Jeśli konto oczekuje na potwierdzenie adresu e-mail, wysłaliśmy nowy kod weryfikacyjny.';
+
+const FORGOT_PASSWORD_ACCEPTED_MESSAGE =
+  'Jeśli konto kwalifikuje się do odzyskiwania hasła, wysłaliśmy kod resetowania na podany adres e-mail.';
 
 const DUMMY_PASSWORD_HASH =
   '$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -305,40 +312,64 @@ export class AuthService {
 
     this.assertAccountCanLogin(user);
 
+    const verifiedPasswordHash = user.passwordHash;
     const rawRefreshToken = generateRefreshToken();
     const tokenHash = hashRefreshToken(rawRefreshToken);
 
-    const sessionId = await this.dataSource.transaction(async (manager) => {
-      const now = new Date();
-      const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+    const { sessionId, currentUser } = await this.dataSource.transaction(
+      async (manager) => {
+        const lockedUser = await manager
+          .getRepository(User)
+          .createQueryBuilder('user')
+          .addSelect('user.passwordHash')
+          .setLock('pessimistic_write')
+          .where('user.id = :userId', { userId: user.id })
+          .getOne();
 
-      const sessionRepository = manager.getRepository(Session);
-      const session = await sessionRepository.save(
-        sessionRepository.create({
-          userId: user.id,
+        if (!lockedUser || lockedUser.passwordHash !== verifiedPasswordHash) {
+          throw new ApiException(HttpStatus.UNAUTHORIZED, {
+            code: 'INVALID_CREDENTIALS',
+            title: 'Nieprawidłowe dane logowania',
+            detail: 'Nieprawidłowy adres e-mail lub hasło.',
+          });
+        }
+
+        this.assertAccountCanLogin(lockedUser);
+
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+
+        const sessionRepository = manager.getRepository(Session);
+        const session = await sessionRepository.save(
+          sessionRepository.create({
+            userId: lockedUser.id,
+            createdAt: now,
+            expiresAt,
+            revokedAt: null,
+          }),
+        );
+
+        await manager.getRepository(RefreshToken).insert({
+          sessionId: session.id,
+          tokenHash,
           createdAt: now,
-          expiresAt,
-          revokedAt: null,
-        }),
-      );
+          usedAt: null,
+        });
 
-      await manager.getRepository(RefreshToken).insert({
-        sessionId: session.id,
-        tokenHash,
-        createdAt: now,
-        usedAt: null,
-      });
+        return {
+          sessionId: session.id,
+          currentUser: toCurrentUserResponse(lockedUser),
+        };
+      },
+    );
 
-      return session.id;
-    });
-
-    const accessToken = await this.signAccessToken(user.id, sessionId);
+    const accessToken = await this.signAccessToken(currentUser.id, sessionId);
 
     return {
       accessToken,
       refreshToken: rawRefreshToken,
       expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
-      user: toCurrentUserResponse(user),
+      user: currentUser,
     };
   }
 
@@ -357,8 +388,6 @@ export class AuthService {
     }
 
     const outcome = await this.dataSource.transaction(async (manager) => {
-      // Consistent lock order: always lock Session first to prevent deadlocks
-      // between concurrent refresh or logout operations on the same session.
       const session = await manager
         .getRepository(Session)
         .createQueryBuilder('session')
@@ -453,6 +482,186 @@ export class AuthService {
       .where('id = :sessionId', { sessionId })
       .andWhere('revoked_at IS NULL')
       .execute();
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto): Promise<AuthMessageResponse> {
+    const email = normalizeEmail(dto.email);
+    const user = await this.userRepository.findOne({ where: { email } });
+
+    if (
+      user &&
+      (user.status === UserStatus.ACTIVE || user.status === UserStatus.PENDING)
+    ) {
+      const issued = await this.verificationCodesService.issueCode(
+        user.id,
+        VerificationCodePurpose.PASSWORD_RESET,
+      );
+
+      if (issued.status === 'issued') {
+        try {
+          await this.mailService.sendPasswordResetCode({
+            to: user.email,
+            code: issued.code,
+            expiresInMinutes: issued.expiresInMinutes,
+          });
+        } catch {}
+      }
+    }
+
+    return { message: FORGOT_PASSWORD_ACCEPTED_MESSAGE };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<void> {
+    const email = normalizeEmail(dto.email);
+
+    const outcome = await this.dataSource.transaction(async (manager) => {
+      const user = await manager
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .setLock('pessimistic_write')
+        .where('user.email = :email', { email })
+        .getOne();
+
+      if (
+        !user ||
+        (user.status !== UserStatus.ACTIVE &&
+          user.status !== UserStatus.PENDING)
+      ) {
+        return { ok: false as const };
+      }
+
+      const now = new Date();
+      const codeResult =
+        await this.verificationCodesService.verifyCodeInTransaction(
+          manager,
+          user.id,
+          VerificationCodePurpose.PASSWORD_RESET,
+          dto.code,
+          now,
+        );
+
+      if (codeResult !== 'verified') {
+        return { ok: false as const };
+      }
+
+      const newPasswordHash = await this.passwordService.hash(dto.newPassword);
+
+      await manager
+        .getRepository(User)
+        .update({ id: user.id }, { passwordHash: newPasswordHash });
+
+      await manager
+        .getRepository(Session)
+        .createQueryBuilder()
+        .update(Session)
+        .set({ revokedAt: now })
+        .where('user_id = :userId', { userId: user.id })
+        .andWhere('revoked_at IS NULL')
+        .execute();
+
+      await manager
+        .getRepository(VerificationCode)
+        .createQueryBuilder()
+        .update(VerificationCode)
+        .set({ usedAt: now })
+        .where('user_id = :userId', { userId: user.id })
+        .andWhere('purpose IN (:...purposes)', {
+          purposes: [
+            VerificationCodePurpose.PASSWORD_RESET,
+            VerificationCodePurpose.EMAIL_VERIFICATION,
+          ],
+        })
+        .andWhere('used_at IS NULL')
+        .execute();
+
+      return { ok: true as const, email: user.email };
+    });
+
+    if (!outcome.ok) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, {
+        code: 'PASSWORD_RESET_FAILED',
+        title: 'Błąd resetowania hasła',
+        detail: 'Nieprawidłowe dane lub kod resetowania hasła.',
+      });
+    }
+
+    try {
+      await this.mailService.sendPasswordChangedNotification({
+        to: outcome.email,
+      });
+    } catch {}
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+    const email = await this.dataSource.transaction(async (manager) => {
+      const user = await manager
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .addSelect('user.passwordHash')
+        .setLock('pessimistic_write')
+        .where('user.id = :userId', { userId })
+        .getOne();
+
+      if (
+        !user ||
+        user.status !== UserStatus.ACTIVE ||
+        user.emailVerifiedAt === null ||
+        user.approvedAt === null
+      ) {
+        throw new ApiException(HttpStatus.UNAUTHORIZED, {
+          code: 'UNAUTHORIZED',
+          title: 'Wymagane uwierzytelnienie',
+          detail: 'Wymagane jest ważne uwierzytelnienie.',
+        });
+      }
+
+      const isCurrentPasswordValid = await this.passwordService.verify(
+        user.passwordHash,
+        dto.currentPassword,
+      );
+
+      if (!isCurrentPasswordValid) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, {
+          code: 'INVALID_CURRENT_PASSWORD',
+          title: 'Nieprawidłowe aktualne hasło',
+          detail: 'Podane aktualne hasło jest nieprawidłowe.',
+        });
+      }
+
+      const newPasswordHash = await this.passwordService.hash(dto.newPassword);
+      const now = new Date();
+
+      await manager
+        .getRepository(User)
+        .update({ id: user.id }, { passwordHash: newPasswordHash });
+
+      await manager
+        .getRepository(Session)
+        .createQueryBuilder()
+        .update(Session)
+        .set({ revokedAt: now })
+        .where('user_id = :userId', { userId: user.id })
+        .andWhere('revoked_at IS NULL')
+        .execute();
+
+      await manager
+        .getRepository(VerificationCode)
+        .createQueryBuilder()
+        .update(VerificationCode)
+        .set({ usedAt: now })
+        .where('user_id = :userId', { userId: user.id })
+        .andWhere('purpose = :purpose', {
+          purpose: VerificationCodePurpose.PASSWORD_RESET,
+        })
+        .andWhere('used_at IS NULL')
+        .execute();
+
+      return user.email;
+    });
+
+    try {
+      await this.mailService.sendPasswordChangedNotification({ to: email });
+    } catch {}
   }
 
   private assertAccountCanLogin(user: User): void {

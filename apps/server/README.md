@@ -144,16 +144,9 @@ Backend udostępnia endpointy uwierzytelniania chronione domyślnie globalnym `J
 - `POST /api/v1/auth/refresh` (`@Public`, `10/min`, HTTP 200) — atomowa rotacja refresh tokena bez przedłużania ważności sesji; ponowne użycie zużytego tokena unieważnia całą sesję.
 - `POST /api/v1/auth/logout` (wymaga Bearer JWT, HTTP 204) — unieważnia wyłącznie bieżącą sesję.
 - `GET /api/v1/auth/me` (wymaga Bearer JWT, HTTP 200) — zwraca podstawowe dane zalogowanego użytkownika (`id`, `email`, `role`, `status`, `departmentId`) na podstawie aktualnego stanu w bazie.
-
-### Ręczna weryfikacja przez Swagger i Mailpit
-
-1. Upewnij się, że w `.env` (dla Dockera) lub `apps/server/.env` (dla uruchomienia lokalnego) ustawiono dwa różne sekrety (`JWT_ACCESS_SECRET` i `VERIFICATION_CODE_HMAC_SECRET`, każdy min. 32 bajty) oraz zmienne `SMTP_*`.
-2. Uruchom środowisko (`pnpm docker:up`) i wykonaj migracje (`pnpm db:migrate`).
-3. Otwórz Swagger pod `http://localhost:3000/docs` oraz Mailpit pod `http://localhost:8025`.
-4. Zaloguj aktywne konto przez `POST /api/v1/auth/login` — skopiuj `accessToken` oraz `refreshToken`.
-5. W Swaggerze kliknij **Authorize**, wklej `accessToken` (Bearer) i wywołaj `GET /api/v1/auth/me` (oczekiwane HTTP `200` z aktualnymi danymi konta).
-6. Wywołaj `POST /api/v1/auth/refresh` z otrzymanym `refreshToken` (HTTP `200`, nowa para tokenów). Ponowne użycie starego `refreshToken` zwróci `401` i unieważni sesję.
-7. Wywołaj `POST /api/v1/auth/logout` z ważnym Bearer tokenem (`204`), a następnie ponownie `GET /api/v1/auth/me` (`401`).
+- `POST /api/v1/auth/forgot-password` (`@Public`, `5/min`, HTTP 202) — wysyła jednorazowy kod resetowania hasła (`PASSWORD_RESET`, ważny 10 min) dla kont `ACTIVE` i `PENDING` (również niezweryfikowanych); nie modyfikuje statusu ani sesji.
+- `POST /api/v1/auth/reset-password` (`@Public`, `5/min`, HTTP 204) — zmienia hasło po weryfikacji kodu `PASSWORD_RESET`, unieważnia wszystkie sesje oraz pozostałe niewykorzystane kody resetowania i weryfikacji e-maila; nie aktywuje konta ani nie wydaje tokenów.
+- `POST /api/v1/auth/change-password` (wymaga Bearer JWT, `5/min`, HTTP 204) — zmienia hasło po weryfikacji aktualnego hasła i unieważnia wszystkie sesje użytkownika oraz niewykorzystane kody resetowania.
 
 ## Kompilacja i testy
 

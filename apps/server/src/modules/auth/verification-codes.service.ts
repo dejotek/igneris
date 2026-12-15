@@ -104,6 +104,14 @@ export class VerificationCodesService {
         return { status: 'not_eligible' };
       }
 
+      if (
+        purpose === VerificationCodePurpose.PASSWORD_RESET &&
+        user.status !== UserStatus.ACTIVE &&
+        user.status !== UserStatus.PENDING
+      ) {
+        return { status: 'not_eligible' };
+      }
+
       const currentTime = now ?? new Date();
       const windowStart = new Date(
         currentTime.getTime() - VERIFICATION_CODE_WINDOW_MS,
