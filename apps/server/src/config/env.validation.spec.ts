@@ -10,6 +10,7 @@ describe('validateEnvironment', () => {
     DATABASE_NAME: 'igneris',
     DATABASE_USER: 'igneris',
     DATABASE_PASSWORD: 'test-password',
+    JWT_ACCESS_SECRET: 'j'.repeat(32),
     VERIFICATION_CODE_HMAC_SECRET: 'a'.repeat(32),
     SMTP_HOST: 'localhost',
     SMTP_PORT: '1025',
@@ -110,6 +111,33 @@ describe('validateEnvironment', () => {
         NODE_ENV: 'invalid',
       }),
     ).toThrow('NODE_ENV');
+  });
+
+  it('should reject JWT secret shorter than 32 bytes or identical to HMAC secret without exposing secret value', () => {
+    const shortSecret = 'short-jwt-secret-12345';
+
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        JWT_ACCESS_SECRET: shortSecret,
+      }),
+    ).toThrow('JWT_ACCESS_SECRET');
+
+    try {
+      validateEnvironment({
+        ...validConfig,
+        JWT_ACCESS_SECRET: shortSecret,
+      });
+    } catch (error) {
+      expect((error as Error).message).not.toContain(shortSecret);
+    }
+
+    expect(() =>
+      validateEnvironment({
+        ...validConfig,
+        JWT_ACCESS_SECRET: validConfig.VERIFICATION_CODE_HMAC_SECRET,
+      }),
+    ).toThrow('JWT_ACCESS_SECRET');
   });
 
   it('should reject HMAC secret shorter than 32 bytes without exposing secret value', () => {

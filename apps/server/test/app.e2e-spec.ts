@@ -6,12 +6,14 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/config/configure-app.js';
+import { Public } from '../src/modules/auth/decorators/public.decorator.js';
 
 class TestDto {
   @IsEmail()
   email!: string;
 }
 
+@Public()
 @Controller('__test')
 class TestController {
   @Post('validation')

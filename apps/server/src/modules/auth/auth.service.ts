@@ -1,4 +1,6 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   UserRole,
@@ -7,6 +9,9 @@ import {
 } from '@igneris/contracts';
 import type {
   AuthMessageResponse,
+  CurrentUserResponse,
+  LoginResponse,
+  RefreshResponse,
   VerifyEmailResponse,
 } from '@igneris/contracts';
 import { normalizeEmail } from '@igneris/shared';
@@ -17,9 +22,22 @@ import { DepartmentsService } from '../departments/departments.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
+import {
+  JWT_ACCESS_EXPIRES_IN_SECONDS,
+  JWT_ALGORITHM,
+  JWT_AUDIENCE,
+  JWT_ISSUER,
+  REFRESH_TOKEN_BYTES,
+  SESSION_TTL_MS,
+} from './auth.constants.js';
+import type { AccessTokenPayload } from './auth.constants.js';
+import type { LoginDto } from './dto/login.dto.js';
+import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { ResendVerificationCodeDto } from './dto/resend-verification-code.dto.js';
 import type { VerifyEmailDto } from './dto/verify-email.dto.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+import { Session } from './entities/session.entity.js';
 import { PasswordService } from './password.service.js';
 import { VerificationCodesService } from './verification-codes.service.js';
 
@@ -44,18 +62,51 @@ export type SendVerificationCodeResult =
         | 'smtp_error';
     };
 
+function generateRefreshToken(): string {
+  return randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
+}
+
+function hashRefreshToken(rawToken: string): string {
+  return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}
+
+function toCurrentUserResponse(user: User): CurrentUserResponse {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    departmentId: user.departmentId,
+  };
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly dataSource: DataSource,
+    private readonly jwtService: JwtService,
     private readonly departmentsService: DepartmentsService,
     private readonly usersService: UsersService,
     private readonly passwordService: PasswordService,
     private readonly verificationCodesService: VerificationCodesService,
     private readonly mailService: MailService,
   ) {}
+
+  private signAccessToken(userId: string, sessionId: string): Promise<string> {
+    const payload: AccessTokenPayload = {
+      sub: userId,
+      sid: sessionId,
+    };
+
+    return this.jwtService.signAsync(payload, {
+      algorithm: JWT_ALGORITHM,
+      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+  }
 
   async register(dto: RegisterDto): Promise<AuthMessageResponse> {
     const departments = await this.departmentsService.findAll();
@@ -218,5 +269,244 @@ export class AuthService {
           ? 'Adres e-mail został potwierdzony. Konto jest aktywne.'
           : 'Adres e-mail został potwierdzony. Konto oczekuje na akceptację administratora.',
     };
+  }
+
+  async login(dto: LoginDto): Promise<LoginResponse> {
+    const email = normalizeEmail(dto.email);
+
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOne();
+
+    if (!user) {
+      await this.passwordService.verify(DUMMY_PASSWORD_HASH, dto.password);
+
+      throw new ApiException(HttpStatus.UNAUTHORIZED, {
+        code: 'INVALID_CREDENTIALS',
+        title: 'Nieprawidłowe dane logowania',
+        detail: 'Nieprawidłowy adres e-mail lub hasło.',
+      });
+    }
+
+    const isPasswordValid = await this.passwordService.verify(
+      user.passwordHash,
+      dto.password,
+    );
+
+    if (!isPasswordValid) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, {
+        code: 'INVALID_CREDENTIALS',
+        title: 'Nieprawidłowe dane logowania',
+        detail: 'Nieprawidłowy adres e-mail lub hasło.',
+      });
+    }
+
+    this.assertAccountCanLogin(user);
+
+    const rawRefreshToken = generateRefreshToken();
+    const tokenHash = hashRefreshToken(rawRefreshToken);
+
+    const sessionId = await this.dataSource.transaction(async (manager) => {
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+
+      const sessionRepository = manager.getRepository(Session);
+      const session = await sessionRepository.save(
+        sessionRepository.create({
+          userId: user.id,
+          createdAt: now,
+          expiresAt,
+          revokedAt: null,
+        }),
+      );
+
+      await manager.getRepository(RefreshToken).insert({
+        sessionId: session.id,
+        tokenHash,
+        createdAt: now,
+        usedAt: null,
+      });
+
+      return session.id;
+    });
+
+    const accessToken = await this.signAccessToken(user.id, sessionId);
+
+    return {
+      accessToken,
+      refreshToken: rawRefreshToken,
+      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
+      user: toCurrentUserResponse(user),
+    };
+  }
+
+  async refresh(dto: RefreshTokenDto): Promise<RefreshResponse> {
+    const tokenHash = hashRefreshToken(dto.refreshToken);
+
+    const tokenLookup = await this.dataSource
+      .getRepository(RefreshToken)
+      .createQueryBuilder('token')
+      .select(['token.id', 'token.sessionId'])
+      .where('token.tokenHash = :tokenHash', { tokenHash })
+      .getOne();
+
+    if (!tokenLookup) {
+      throw this.createInvalidRefreshTokenException();
+    }
+
+    const outcome = await this.dataSource.transaction(async (manager) => {
+      // Consistent lock order: always lock Session first to prevent deadlocks
+      // between concurrent refresh or logout operations on the same session.
+      const session = await manager
+        .getRepository(Session)
+        .createQueryBuilder('session')
+        .setLock('pessimistic_write')
+        .where('session.id = :sessionId', { sessionId: tokenLookup.sessionId })
+        .getOne();
+
+      const now = new Date();
+
+      const token = await manager
+        .getRepository(RefreshToken)
+        .findOne({ where: { id: tokenLookup.id } });
+
+      if (!session || !token) {
+        return { ok: false as const };
+      }
+
+      if (token.usedAt !== null) {
+        if (session.revokedAt === null) {
+          await manager
+            .getRepository(Session)
+            .update({ id: session.id }, { revokedAt: now });
+        }
+
+        return { ok: false as const };
+      }
+
+      if (
+        session.revokedAt !== null ||
+        session.expiresAt.getTime() <= now.getTime()
+      ) {
+        return { ok: false as const };
+      }
+
+      const user = await manager
+        .getRepository(User)
+        .findOne({ where: { id: session.userId } });
+
+      if (
+        !user ||
+        user.status !== UserStatus.ACTIVE ||
+        user.emailVerifiedAt === null ||
+        user.approvedAt === null
+      ) {
+        return { ok: false as const };
+      }
+
+      await manager
+        .getRepository(RefreshToken)
+        .update({ id: token.id }, { usedAt: now });
+
+      const newRawRefreshToken = generateRefreshToken();
+      const newTokenHash = hashRefreshToken(newRawRefreshToken);
+
+      await manager.getRepository(RefreshToken).insert({
+        sessionId: session.id,
+        tokenHash: newTokenHash,
+        createdAt: now,
+        usedAt: null,
+      });
+
+      return {
+        ok: true as const,
+        userId: user.id,
+        sessionId: session.id,
+        refreshToken: newRawRefreshToken,
+      };
+    });
+
+    if (!outcome.ok) {
+      throw this.createInvalidRefreshTokenException();
+    }
+
+    const accessToken = await this.signAccessToken(
+      outcome.userId,
+      outcome.sessionId,
+    );
+
+    return {
+      accessToken,
+      refreshToken: outcome.refreshToken,
+      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
+    };
+  }
+
+  async logout(sessionId: string): Promise<void> {
+    await this.dataSource
+      .getRepository(Session)
+      .createQueryBuilder()
+      .update(Session)
+      .set({ revokedAt: new Date() })
+      .where('id = :sessionId', { sessionId })
+      .andWhere('revoked_at IS NULL')
+      .execute();
+  }
+
+  private assertAccountCanLogin(user: User): void {
+    if (user.status === UserStatus.PENDING) {
+      if (user.emailVerifiedAt === null) {
+        throw new ApiException(HttpStatus.FORBIDDEN, {
+          code: 'EMAIL_NOT_VERIFIED',
+          title: 'Adres e-mail nie został potwierdzony',
+          detail: 'Potwierdź adres e-mail przed zalogowaniem.',
+        });
+      }
+
+      throw new ApiException(HttpStatus.FORBIDDEN, {
+        code: 'ACCOUNT_PENDING_APPROVAL',
+        title: 'Konto oczekuje na akceptację',
+        detail: 'Konto oczekuje na akceptację przez administratora.',
+      });
+    }
+
+    if (user.status === UserStatus.REJECTED) {
+      throw new ApiException(HttpStatus.FORBIDDEN, {
+        code: 'ACCOUNT_REJECTED',
+        title: 'Zgłoszenie zostało odrzucone',
+        detail:
+          'Zgłoszenie rejestracyjne zostało odrzucone przez administratora.',
+      });
+    }
+
+    if (user.status === UserStatus.BLOCKED) {
+      throw new ApiException(HttpStatus.FORBIDDEN, {
+        code: 'ACCOUNT_BLOCKED',
+        title: 'Konto zostało zablokowane',
+        detail: 'Konto jest zablokowane. Skontaktuj się z administratorem.',
+      });
+    }
+
+    if (
+      user.status !== UserStatus.ACTIVE ||
+      user.emailVerifiedAt === null ||
+      user.approvedAt === null
+    ) {
+      throw new ApiException(HttpStatus.FORBIDDEN, {
+        code: 'ACCOUNT_INACTIVE',
+        title: 'Konto nie jest aktywne',
+        detail: 'Konto nie ma aktywnego dostępu do systemu.',
+      });
+    }
+  }
+
+  private createInvalidRefreshTokenException(): ApiException {
+    return new ApiException(HttpStatus.UNAUTHORIZED, {
+      code: 'INVALID_REFRESH_TOKEN',
+      title: 'Nieprawidłowy token odświeżania',
+      detail: 'Token odświeżania jest nieprawidłowy lub wygasł.',
+    });
   }
 }

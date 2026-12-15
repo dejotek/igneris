@@ -24,3 +24,24 @@ export interface VerifyEmailResponse {
 	status: UserStatus;
 	message: string;
 }
+
+export interface CurrentUserResponse {
+	id: string;
+	email: string;
+	role: UserRole;
+	status: UserStatus;
+	departmentId: string;
+}
+
+export interface LoginResponse {
+	accessToken: string;
+	refreshToken: string;
+	expiresIn: number;
+	user: CurrentUserResponse;
+}
+
+export interface RefreshResponse {
+	accessToken: string;
+	refreshToken: string;
+	expiresIn: number;
+}

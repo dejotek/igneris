@@ -12,7 +12,7 @@ import {
   validateSync,
 } from 'class-validator';
 
-const MIN_HMAC_SECRET_BYTES = 32;
+const MIN_SECRET_BYTES = 32;
 
 function parseOptionalBoolean(value: unknown, defaultValue: boolean): unknown {
   if (value === undefined || value === '') {
@@ -78,6 +78,10 @@ export class EnvironmentVariables {
 
   @IsString()
   @Matches(/\S/)
+  JWT_ACCESS_SECRET!: string;
+
+  @IsString()
+  @Matches(/\S/)
   VERIFICATION_CODE_HMAC_SECRET!: string;
 
   @IsString()
@@ -121,6 +125,7 @@ export function validateEnvironment(
     DATABASE_NAME: config.DATABASE_NAME,
     DATABASE_USER: config.DATABASE_USER,
     DATABASE_PASSWORD: config.DATABASE_PASSWORD,
+    JWT_ACCESS_SECRET: config.JWT_ACCESS_SECRET,
     VERIFICATION_CODE_HMAC_SECRET: config.VERIFICATION_CODE_HMAC_SECRET,
     SMTP_HOST: config.SMTP_HOST,
     SMTP_PORT: Number(config.SMTP_PORT ?? 1025),
@@ -138,11 +143,26 @@ export function validateEnvironment(
   const invalidProperties = new Set(errors.map((error) => error.property));
 
   if (
+    typeof environment.JWT_ACCESS_SECRET === 'string' &&
+    Buffer.byteLength(environment.JWT_ACCESS_SECRET, 'utf8') < MIN_SECRET_BYTES
+  ) {
+    invalidProperties.add('JWT_ACCESS_SECRET');
+  }
+
+  if (
     typeof environment.VERIFICATION_CODE_HMAC_SECRET === 'string' &&
     Buffer.byteLength(environment.VERIFICATION_CODE_HMAC_SECRET, 'utf8') <
-      MIN_HMAC_SECRET_BYTES
+      MIN_SECRET_BYTES
   ) {
     invalidProperties.add('VERIFICATION_CODE_HMAC_SECRET');
+  }
+
+  if (
+    typeof environment.JWT_ACCESS_SECRET === 'string' &&
+    typeof environment.VERIFICATION_CODE_HMAC_SECRET === 'string' &&
+    environment.JWT_ACCESS_SECRET === environment.VERIFICATION_CODE_HMAC_SECRET
+  ) {
+    invalidProperties.add('JWT_ACCESS_SECRET');
   }
 
   if (

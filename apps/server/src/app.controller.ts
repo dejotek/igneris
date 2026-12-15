@@ -10,6 +10,7 @@ import {
 import type { HealthResponse } from '@igneris/contracts';
 import { AppService } from './app.service.js';
 import { ProblemDetailsDto } from './common/dto/problem-details.dto.js';
+import { Public } from './modules/auth/decorators/public.decorator.js';
 
 @ApiTags('Health')
 @ApiExtraModels(ProblemDetailsDto)
@@ -17,6 +18,7 @@ import { ProblemDetailsDto } from './common/dto/problem-details.dto.js';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  @Public()
   @Get('health')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({

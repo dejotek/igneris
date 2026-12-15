@@ -105,6 +105,8 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
           ignoreEnvFile: true,
           load: [
             () => ({
+              JWT_ACCESS_SECRET:
+                'test_jwt_access_secret_at_least_32_bytes_value!!',
               VERIFICATION_CODE_HMAC_SECRET:
                 'test_verification_hmac_secret_min_32_bytes_value',
               SMTP_HOST: 'localhost',

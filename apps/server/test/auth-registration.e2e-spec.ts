@@ -60,6 +60,8 @@ describe('Auth registration, verification, resend, and throttling (e2e)', () => 
           ignoreEnvFile: true,
           load: [
             () => ({
+              JWT_ACCESS_SECRET:
+                'e2e_jwt_access_secret_at_least_32_bytes_key_value',
               VERIFICATION_CODE_HMAC_SECRET:
                 'e2e_verification_code_hmac_secret_min_32_bytes_key',
               SMTP_HOST: 'localhost',
