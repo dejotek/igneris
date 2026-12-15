@@ -8,7 +8,7 @@ import { DataSource, QueryFailedError } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
-import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity.js';
+import { SwitchToStatefulSessions1797350000000 } from '../src/database/migrations/1797350000000-SwitchToStatefulSessions.js';
 import { Session } from '../src/modules/auth/entities/session.entity.js';
 import { VerificationCode } from '../src/modules/auth/entities/verification-code.entity.js';
 import { Department } from '../src/modules/departments/entities/department.entity.js';
@@ -53,7 +53,10 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
 
     dataSource = new DataSource({
       ...baseOptions,
-      migrations: [CreateAuthModel1797258420228],
+      migrations: [
+        CreateAuthModel1797258420228,
+        SwitchToStatefulSessions1797350000000,
+      ],
       logging: false,
     });
 
@@ -79,6 +82,7 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       const applied = await dataSource.runMigrations();
       expect(applied.map((migration) => migration.name)).toEqual([
         'CreateAuthModel1797258420228',
+        'SwitchToStatefulSessions1797350000000',
       ]);
 
       const tablesAfterUp = (await dataSource.query(`
@@ -91,10 +95,26 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       expect(tablesAfterUp.map((row) => row.tablename)).toEqual([
         'departments',
         'migrations',
-        'refresh_tokens',
         'sessions',
         'users',
         'verification_codes',
+      ]);
+
+      const sessionColumnsAfterUp = (await dataSource.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'sessions'
+        ORDER BY column_name
+      `)) as Array<{ column_name: string }>;
+
+      expect(sessionColumnsAfterUp.map((row) => row.column_name)).toEqual([
+        'created_at',
+        'expires_at',
+        'id',
+        'last_activity_at',
+        'revoked_at',
+        'token_hash',
+        'user_id',
       ]);
 
       const enumsAfterUp = (await dataSource.query(`
@@ -111,6 +131,37 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
         'verification_code_purpose_enum',
       ]);
 
+      // Revert second migration (SwitchToStatefulSessions) -> restores previous schema
+      await dataSource.undoLastMigration();
+
+      const tablesAfterFirstDown = (await dataSource.query(`
+        SELECT tablename
+        FROM pg_tables
+        WHERE schemaname = 'public'
+        ORDER BY tablename
+      `)) as Array<{ tablename: string }>;
+
+      expect(tablesAfterFirstDown.map((row) => row.tablename)).toEqual([
+        'departments',
+        'migrations',
+        'refresh_tokens',
+        'sessions',
+        'users',
+        'verification_codes',
+      ]);
+
+      const sessionColumnsAfterFirstDown = (await dataSource.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'sessions'
+        ORDER BY column_name
+      `)) as Array<{ column_name: string }>;
+
+      expect(
+        sessionColumnsAfterFirstDown.map((row) => row.column_name),
+      ).toEqual(['created_at', 'expires_at', 'id', 'revoked_at', 'user_id']);
+
+      // Revert first migration (CreateAuthModel) -> empty public schema
       await dataSource.undoLastMigration();
 
       const tablesAfterDown = (await dataSource.query(`
@@ -135,7 +186,7 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       expect(enumsAfterDown).toEqual([]);
 
       const reapplied = await dataSource.runMigrations();
-      expect(reapplied).toHaveLength(1);
+      expect(reapplied).toHaveLength(2);
     });
   });
 
@@ -146,7 +197,6 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       await dataSource.query(`
         TRUNCATE TABLE
           verification_codes,
-          refresh_tokens,
           sessions,
           users,
           departments
@@ -165,7 +215,6 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
     it('sets default role MEMBER and status PENDING and hides hashes from default queries', async () => {
       const userRepo = dataSource.getRepository(User);
       const sessionRepo = dataSource.getRepository(Session);
-      const refreshTokenRepo = dataSource.getRepository(RefreshToken);
       const verificationCodeRepo = dataSource.getRepository(VerificationCode);
 
       const savedUser = await userRepo.save(
@@ -193,24 +242,29 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
         'synthetic-argon2id-hash-placeholder',
       );
 
+      const now = new Date();
       const session = await sessionRepo.save(
         sessionRepo.create({
           userId: savedUser.id,
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        }),
-      );
-
-      const savedToken = await refreshTokenRepo.save(
-        refreshTokenRepo.create({
-          sessionId: session.id,
           tokenHash: 'a'.repeat(64),
+          createdAt: now,
+          lastActivityAt: now,
+          expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
         }),
       );
 
-      const loadedToken = await refreshTokenRepo.findOneByOrFail({
-        id: savedToken.id,
+      const loadedSession = await sessionRepo.findOneByOrFail({
+        id: session.id,
       });
-      expect(loadedToken.tokenHash).toBeUndefined();
+      expect(loadedSession.tokenHash).toBeUndefined();
+      expect(loadedSession.lastActivityAt).toBeInstanceOf(Date);
+
+      const sessionWithHash = await sessionRepo
+        .createQueryBuilder('session')
+        .addSelect('session.tokenHash')
+        .where('session.id = :id', { id: session.id })
+        .getOneOrFail();
+      expect(sessionWithHash.tokenHash).toBe('a'.repeat(64));
 
       const savedCode = await verificationCodeRepo.save(
         verificationCodeRepo.create({
@@ -304,11 +358,10 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       );
     });
 
-    it('enforces foreign keys across departments, users, sessions, refresh_tokens, and verification_codes', async () => {
+    it('enforces foreign keys across departments, users, sessions, and verification_codes', async () => {
       const departmentRepo = dataSource.getRepository(Department);
       const userRepo = dataSource.getRepository(User);
       const sessionRepo = dataSource.getRepository(Session);
-      const refreshTokenRepo = dataSource.getRepository(RefreshToken);
       const verificationCodeRepo = dataSource.getRepository(VerificationCode);
 
       await expectPostgresError(
@@ -333,20 +386,15 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
         '23503',
       );
 
+      const now = new Date();
       await expectPostgresError(
         () =>
           sessionRepo.insert({
             userId: NON_EXISTENT_UUID,
-            expiresAt: new Date(Date.now() + 60_000),
-          }),
-        '23503',
-      );
-
-      await expectPostgresError(
-        () =>
-          refreshTokenRepo.insert({
-            sessionId: NON_EXISTENT_UUID,
             tokenHash: 'c'.repeat(64),
+            createdAt: now,
+            lastActivityAt: now,
+            expiresAt: new Date(now.getTime() + 60_000),
           }),
         '23503',
       );
@@ -494,101 +542,90 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
       );
     });
 
-    it('enforces unique tokenHash and at most one unused refresh token per session while preserving used token history', async () => {
+    it('enforces unique non-blank session tokenHash, valid activity timestamps, and allows multiple sessions per user', async () => {
       const userRepo = dataSource.getRepository(User);
       const sessionRepo = dataSource.getRepository(Session);
-      const refreshTokenRepo = dataSource.getRepository(RefreshToken);
 
-      const user = await userRepo.save(
+      const user1 = await userRepo.save(
         userRepo.create({
           departmentId: department.id,
-          email: 'session-user@example.test',
+          email: 'session-user-1@example.test',
           passwordHash: 'synthetic-hash',
         }),
       );
 
-      const session1 = await sessionRepo.save(
-        sessionRepo.create({
-          userId: user.id,
-          expiresAt: new Date(Date.now() + 60_000),
+      const user2 = await userRepo.save(
+        userRepo.create({
+          departmentId: department.id,
+          email: 'session-user-2@example.test',
+          passwordHash: 'synthetic-hash',
         }),
       );
 
-      const session2 = await sessionRepo.save(
-        sessionRepo.create({
-          userId: user.id,
-          expiresAt: new Date(Date.now() + 60_000),
-        }),
-      );
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + 60_000);
 
-      const firstToken = await refreshTokenRepo.save(
-        refreshTokenRepo.create({
-          sessionId: session1.id,
-          tokenHash: '1'.repeat(64),
-          usedAt: null,
-        }),
-      );
+      await sessionRepo.insert({
+        userId: user1.id,
+        tokenHash: '1'.repeat(64),
+        createdAt: now,
+        lastActivityAt: now,
+        expiresAt,
+      });
 
-      // Duplicate tokenHash rejected even in a different session
+      // Duplicate tokenHash rejected even for a different user
       await expectPostgresError(
         () =>
-          refreshTokenRepo.insert({
-            sessionId: session2.id,
+          sessionRepo.insert({
+            userId: user2.id,
             tokenHash: '1'.repeat(64),
-            usedAt: null,
+            createdAt: now,
+            lastActivityAt: now,
+            expiresAt,
           }),
         '23505',
-        'uq_refresh_tokens_token_hash',
+        'uq_sessions_token_hash',
       );
 
-      // Second unused token for the same session rejected
+      // Blank tokenHash rejected
       await expectPostgresError(
         () =>
-          refreshTokenRepo.insert({
-            sessionId: session1.id,
-            tokenHash: '2'.repeat(64),
-            usedAt: null,
+          sessionRepo.insert({
+            userId: user1.id,
+            tokenHash: '   ',
+            createdAt: now,
+            lastActivityAt: now,
+            expiresAt,
           }),
-        '23505',
-        'uq_refresh_tokens_active_session',
+        '23514',
+        'chk_sessions_token_hash_not_blank',
       );
 
-      // Separate session can have its own active unused token
-      await refreshTokenRepo.insert({
-        sessionId: session2.id,
+      // lastActivityAt earlier than createdAt rejected
+      await expectPostgresError(
+        () =>
+          sessionRepo.insert({
+            userId: user1.id,
+            tokenHash: '2'.repeat(64),
+            createdAt: now,
+            lastActivityAt: new Date(now.getTime() - 1000),
+            expiresAt,
+          }),
+        '23514',
+        'chk_sessions_last_activity_not_before_created',
+      );
+
+      // Multiple distinct sessions for the same user are allowed
+      await sessionRepo.insert({
+        userId: user1.id,
         tokenHash: '3'.repeat(64),
-        usedAt: null,
+        createdAt: now,
+        lastActivityAt: now,
+        expiresAt,
       });
 
-      // After marking previous token as used, a new unused token can be issued while keeping history
-      await refreshTokenRepo.update(
-        { id: firstToken.id },
-        { usedAt: new Date() },
-      );
-
-      const rotatedToken = await refreshTokenRepo.save(
-        refreshTokenRepo.create({
-          sessionId: session1.id,
-          tokenHash: '4'.repeat(64),
-          usedAt: null,
-        }),
-      );
-
-      await refreshTokenRepo.update(
-        { id: rotatedToken.id },
-        { usedAt: new Date() },
-      );
-
-      await refreshTokenRepo.insert({
-        sessionId: session1.id,
-        tokenHash: '5'.repeat(64),
-        usedAt: null,
-      });
-
-      const session1Tokens = await refreshTokenRepo.findBy({
-        sessionId: session1.id,
-      });
-      expect(session1Tokens).toHaveLength(3);
+      const user1Sessions = await sessionRepo.findBy({ userId: user1.id });
+      expect(user1Sessions).toHaveLength(2);
     });
 
     it('enforces at most one unused verification code per user and purpose while preserving history', async () => {
@@ -684,7 +721,9 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
         () =>
           sessionRepo.insert({
             userId: user.id,
+            tokenHash: '7'.repeat(64),
             createdAt: now,
+            lastActivityAt: now,
             expiresAt: new Date(now.getTime() - 1000),
           }),
         '23514',

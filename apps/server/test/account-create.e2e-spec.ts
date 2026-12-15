@@ -24,6 +24,7 @@ import type { AccountCreateCliIo } from '../src/cli/account-create.runner.js';
 import { ApiException } from '../src/common/exceptions/api.exception.js';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
+import { SwitchToStatefulSessions1797350000000 } from '../src/database/migrations/1797350000000-SwitchToStatefulSessions.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
@@ -105,8 +106,6 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
           ignoreEnvFile: true,
           load: [
             () => ({
-              JWT_ACCESS_SECRET:
-                'test_jwt_access_secret_at_least_32_bytes_value!!',
               VERIFICATION_CODE_HMAC_SECRET:
                 'test_verification_hmac_secret_min_32_bytes_value',
               SMTP_HOST: 'localhost',
@@ -120,7 +119,10 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         TypeOrmModule.forRoot({
           ...createDatabaseOptions(testDbEnv),
-          migrations: [CreateAuthModel1797258420228],
+          migrations: [
+            CreateAuthModel1797258420228,
+            SwitchToStatefulSessions1797350000000,
+          ],
           logging: false,
         }),
         AuthModule,
@@ -165,7 +167,6 @@ describe('Account creation service and CLI (PostgreSQL integration)', () => {
     await dataSource.query(`
       TRUNCATE TABLE
         verification_codes,
-        refresh_tokens,
         sessions,
         users,
         departments

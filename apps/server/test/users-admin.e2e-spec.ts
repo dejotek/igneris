@@ -16,10 +16,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureApp } from '../src/config/configure-app.js';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
+import { SwitchToStatefulSessions1797350000000 } from '../src/database/migrations/1797350000000-SwitchToStatefulSessions.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { VerificationCode } from '../src/modules/auth/entities/verification-code.entity.js';
-import { JwtAuthGuard } from '../src/modules/auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../src/modules/auth/guards/roles.guard.js';
+import { SessionAuthGuard } from '../src/modules/auth/guards/session-auth.guard.js';
 import { DepartmentsModule } from '../src/modules/departments/departments.module.js';
 import { DepartmentsService } from '../src/modules/departments/departments.service.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
@@ -84,9 +85,7 @@ describe('Users administration endpoints (e2e)', () => {
     return dataSource.getRepository(User).findOneByOrFail({ id: created.id });
   }
 
-  async function loginAs(
-    email: string,
-  ): Promise<{ accessToken: string; refreshToken: string }> {
+  async function loginAs(email: string): Promise<{ token: string }> {
     throttlerStorage.onApplicationShutdown?.();
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -94,8 +93,7 @@ describe('Users administration endpoints (e2e)', () => {
       .expect(200);
 
     return {
-      accessToken: res.body.accessToken as string,
-      refreshToken: res.body.refreshToken as string,
+      token: res.body.token as string,
     };
   }
 
@@ -109,8 +107,6 @@ describe('Users administration endpoints (e2e)', () => {
           ignoreEnvFile: true,
           load: [
             () => ({
-              JWT_ACCESS_SECRET:
-                'e2e_users_admin_jwt_secret_at_least_32_bytes_val!',
               VERIFICATION_CODE_HMAC_SECRET:
                 'e2e_users_admin_hmac_secret_min_32_bytes_distinct',
               SMTP_HOST: 'localhost',
@@ -124,7 +120,10 @@ describe('Users administration endpoints (e2e)', () => {
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         TypeOrmModule.forRoot({
           ...createDatabaseOptions(testDbEnv),
-          migrations: [CreateAuthModel1797258420228],
+          migrations: [
+            CreateAuthModel1797258420228,
+            SwitchToStatefulSessions1797350000000,
+          ],
           logging: false,
         }),
         DepartmentsModule,
@@ -132,7 +131,7 @@ describe('Users administration endpoints (e2e)', () => {
         AuthModule,
       ],
       providers: [
-        { provide: APP_GUARD, useClass: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: SessionAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
       ],
     })
@@ -171,7 +170,6 @@ describe('Users administration endpoints (e2e)', () => {
     await dataSource.query(`
       TRUNCATE TABLE
         verification_codes,
-        refresh_tokens,
         sessions,
         users,
         departments
@@ -257,10 +255,7 @@ describe('Users administration endpoints (e2e)', () => {
     const memberSession = await loginAs(memberA.email);
     const supervisorSession = await loginAs(supervisorA.email);
 
-    for (const token of [
-      memberSession.accessToken,
-      supervisorSession.accessToken,
-    ]) {
+    for (const token of [memberSession.token, supervisorSession.token]) {
       await request(app.getHttpServer())
         .get('/api/v1/users')
         .set('Authorization', `Bearer ${token}`)
@@ -279,7 +274,7 @@ describe('Users administration endpoints (e2e)', () => {
 
     const usersRes = await request(app.getHttpServer())
       .get('/api/v1/users')
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(200);
 
     expect(usersRes.body.map((item: { email: string }) => item.email)).toEqual([
@@ -304,7 +299,7 @@ describe('Users administration endpoints (e2e)', () => {
 
     const pendingRes = await request(app.getHttpServer())
       .get('/api/v1/users/pending')
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(200);
 
     expect(
@@ -313,28 +308,28 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${pendingB.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(404);
     await request(app.getHttpServer())
       .post(`/api/v1/users/${activeB.id}/block`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(404);
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${activeB.id}/role`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .send({ role: UserRole.ADMIN })
       .expect(404);
 
     await request(app.getHttpServer())
       .post('/api/v1/users/not-a-uuid/approve')
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(400)
       .expect('Content-Type', /application\/problem\+json/)
       .expect((res) => expect(res.body.code).toBe('VALIDATION_ERROR'));
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${NON_EXISTENT_UUID}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(404);
   });
 
@@ -381,20 +376,20 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${unverified.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
     await request(app.getHttpServer())
       .post(`/api/v1/users/${cliPreApproved.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
     await request(app.getHttpServer())
       .post(`/api/v1/users/${unverified.id}/reject`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toApprove.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(204);
 
     const approvedUser = await dataSource
@@ -407,18 +402,18 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toApprove.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toApprove.id}/reject`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
 
     await loginAs(toApprove.email);
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toReject.id}/reject`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(204);
 
     const rejectedUser = await dataSource
@@ -428,11 +423,11 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toReject.id}/approve`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
     await request(app.getHttpServer())
       .post(`/api/v1/users/${toReject.id}/unblock`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
   });
 
@@ -467,22 +462,18 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${admin.id}/block`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('CANNOT_BLOCK_OWN_ACCOUNT'));
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${member.id}/block`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(204);
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${memberSession.accessToken}`)
-      .expect(401);
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/refresh')
-      .send({ refreshToken: memberSession.refreshToken })
+      .set('Authorization', `Bearer ${memberSession.token}`)
       .expect(401);
 
     const activeResetCodes = await dataSource
@@ -498,23 +489,23 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${member.id}/unblock`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(204);
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${memberSession.accessToken}`)
+      .set('Authorization', `Bearer ${memberSession.token}`)
       .expect(401);
 
     const newMemberSession = await loginAs(member.email);
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${newMemberSession.accessToken}`)
+      .set('Authorization', `Bearer ${newMemberSession.token}`)
       .expect(200);
 
     await request(app.getHttpServer())
       .post(`/api/v1/users/${member.id}/unblock`)
-      .set('Authorization', `Bearer ${adminSession.accessToken}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .expect(409);
   });
 
@@ -552,47 +543,47 @@ describe('Users administration endpoints (e2e)', () => {
 
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${admin1.id}/role`)
-      .set('Authorization', `Bearer ${admin1Session.accessToken}`)
+      .set('Authorization', `Bearer ${admin1Session.token}`)
       .send({ role: UserRole.MEMBER })
       .expect(409)
       .expect((res) => expect(res.body.code).toBe('CANNOT_CHANGE_OWN_ROLE'));
 
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${blockedUser.id}/role`)
-      .set('Authorization', `Bearer ${admin1Session.accessToken}`)
+      .set('Authorization', `Bearer ${admin1Session.token}`)
       .send({ role: UserRole.SUPERVISOR })
       .expect(409);
 
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${member.id}/role`)
-      .set('Authorization', `Bearer ${admin1Session.accessToken}`)
+      .set('Authorization', `Bearer ${admin1Session.token}`)
       .send({ role: 'SUPERADMIN' })
       .expect(400);
 
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${member.id}/role`)
-      .set('Authorization', `Bearer ${admin1Session.accessToken}`)
+      .set('Authorization', `Bearer ${admin1Session.token}`)
       .send({ role: UserRole.ADMIN })
       .expect(204);
 
     await request(app.getHttpServer())
       .get('/api/v1/users')
-      .set('Authorization', `Bearer ${oldMemberSession.accessToken}`)
+      .set('Authorization', `Bearer ${oldMemberSession.token}`)
       .expect(401);
 
     const admin2Session = await loginAs(member.email);
     await request(app.getHttpServer())
       .get('/api/v1/users')
-      .set('Authorization', `Bearer ${admin2Session.accessToken}`)
+      .set('Authorization', `Bearer ${admin2Session.token}`)
       .expect(200);
 
     const [res1, res2] = await Promise.all([
       request(app.getHttpServer())
         .post(`/api/v1/users/${member.id}/block`)
-        .set('Authorization', `Bearer ${admin1Session.accessToken}`),
+        .set('Authorization', `Bearer ${admin1Session.token}`),
       request(app.getHttpServer())
         .patch(`/api/v1/users/${admin1.id}/role`)
-        .set('Authorization', `Bearer ${admin2Session.accessToken}`)
+        .set('Authorization', `Bearer ${admin2Session.token}`)
         .send({ role: UserRole.MEMBER }),
     ]);
 

@@ -24,12 +24,13 @@ import {
 import { configureApp } from '../src/config/configure-app.js';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
+import { SwitchToStatefulSessions1797350000000 } from '../src/database/migrations/1797350000000-SwitchToStatefulSessions.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { Session } from '../src/modules/auth/entities/session.entity.js';
 import { VerificationCode } from '../src/modules/auth/entities/verification-code.entity.js';
-import { JwtAuthGuard } from '../src/modules/auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../src/modules/auth/guards/roles.guard.js';
+import { SessionAuthGuard } from '../src/modules/auth/guards/session-auth.guard.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
 import {
   VERIFICATION_CODE_COOLDOWN_MS,
@@ -105,8 +106,6 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
           ignoreEnvFile: true,
           load: [
             () => ({
-              JWT_ACCESS_SECRET:
-                'e2e_password_jwt_access_secret_min_32_bytes_value',
               VERIFICATION_CODE_HMAC_SECRET:
                 'e2e_password_hmac_secret_min_32_bytes_distinct_ky',
               SMTP_HOST: 'localhost',
@@ -120,7 +119,10 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         TypeOrmModule.forRoot({
           ...createDatabaseOptions(testDbEnv),
-          migrations: [CreateAuthModel1797258420228],
+          migrations: [
+            CreateAuthModel1797258420228,
+            SwitchToStatefulSessions1797350000000,
+          ],
           logging: false,
         }),
         DepartmentsModule,
@@ -128,7 +130,7 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
         AuthModule,
       ],
       providers: [
-        { provide: APP_GUARD, useClass: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: SessionAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
       ],
     })
@@ -188,7 +190,6 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
     await dataSource.query(`
       TRUNCATE TABLE
         verification_codes,
-        refresh_tokens,
         sessions,
         users,
         departments
@@ -236,7 +237,7 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${login1.body.accessToken}`)
+      .set('Authorization', `Bearer ${login1.body.token}`)
       .expect(200);
 
     shouldFailNotificationSmtp = true;
@@ -262,15 +263,11 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${login1.body.accessToken}`)
+      .set('Authorization', `Bearer ${login1.body.token}`)
       .expect(401);
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${login2.body.accessToken}`)
-      .expect(401);
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/refresh')
-      .send({ refreshToken: login1.body.refreshToken })
+      .set('Authorization', `Bearer ${login2.body.token}`)
       .expect(401);
 
     await request(app.getHttpServer())
@@ -562,7 +559,7 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/change-password')
-      .set('Authorization', `Bearer ${session1.body.accessToken}`)
+      .set('Authorization', `Bearer ${session1.body.token}`)
       .send({
         currentPassword: 'zle aktualne haslo testowe 26',
         newPassword,
@@ -572,12 +569,12 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${session1.body.accessToken}`)
+      .set('Authorization', `Bearer ${session1.body.token}`)
       .expect(200);
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/change-password')
-      .set('Authorization', `Bearer ${session1.body.accessToken}`)
+      .set('Authorization', `Bearer ${session1.body.token}`)
       .send({ currentPassword: oldPassword, newPassword })
       .expect(204);
 
@@ -585,11 +582,11 @@ describe('Auth password recovery, reset, change, and login consistency (e2e)', (
 
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${session1.body.accessToken}`)
+      .set('Authorization', `Bearer ${session1.body.token}`)
       .expect(401);
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${session2.body.accessToken}`)
+      .set('Authorization', `Bearer ${session2.body.token}`)
       .expect(401);
 
     await request(app.getHttpServer())

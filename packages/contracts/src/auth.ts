@@ -34,16 +34,9 @@ export interface CurrentUserResponse {
 }
 
 export interface LoginResponse {
-	accessToken: string;
-	refreshToken: string;
-	expiresIn: number;
+	token: string;
+	expiresAt: string;
 	user: CurrentUserResponse;
-}
-
-export interface RefreshResponse {
-	accessToken: string;
-	refreshToken: string;
-	expiresIn: number;
 }
 
 export interface UserListItemResponse {

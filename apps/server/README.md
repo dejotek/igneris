@@ -35,26 +35,25 @@ Skopiuj główny plik `.env.example` do `.env`, jeżeli jeszcze nie istnieje. W 
 Copy-Item .env.example .env
 ```
 
-| Zmienna                         | Znaczenie                                                      | Przykład lokalny         |
-| ------------------------------- | -------------------------------------------------------------- | ------------------------ |
-| `SERVER_PORT`                   | Port API na komputerze                                         | `3000`                   |
-| `POSTGRES_DB`                   | Nazwa bazy danych                                              | `igneris`                |
-| `POSTGRES_USER`                 | Użytkownik bazy danych                                         | `igneris`                |
-| `POSTGRES_PASSWORD`             | Hasło bazy danych                                              | Wartość z `.env.example` |
-| `POSTGRES_PORT`                 | Port PostgreSQL na komputerze                                  | `5432`                   |
-| `ADMINER_PORT`                  | Port Adminera                                                  | `8080`                   |
-| `MAILPIT_SMTP_PORT`             | Port SMTP Mailpit na komputerze                                | `1025`                   |
-| `MAILPIT_UI_PORT`               | Port panelu WWW Mailpit na komputerze                          | `8025`                   |
-| `JWT_ACCESS_SECRET`             | Sekret podpisywania JWT (HS256, min. 32 bajty, osobny od HMAC) | Wartość z `.env.example` |
-| `VERIFICATION_CODE_HMAC_SECRET` | Sekret serwerowy HMAC-SHA256 (min. 32 bajty)                   | Wartość z `.env.example` |
-| `SMTP_HOST`                     | Adres serwera SMTP (`mailpit` w Docker, `localhost` lokalnie)  | `mailpit` / `localhost`  |
-| `SMTP_PORT`                     | Port serwera SMTP                                              | `1025`                   |
-| `SMTP_SECURE`                   | Implicit TLS (`true` np. dla portu 465)                        | `false`                  |
-| `SMTP_REQUIRE_TLS`              | Wymuszenie STARTTLS (bez wyłączania weryfikacji certyfikatów)  | `false`                  |
-| `SMTP_USER` / `SMTP_PASSWORD`   | Opcjonalne poświadczenia SMTP (puste dla Mailpit)              | Puste lokalnie           |
-| `SMTP_FROM`                     | Adres nadawcy wiadomości                                       | `no-reply@igneris.local` |
+| Zmienna                         | Znaczenie                                                     | Przykład lokalny         |
+| ------------------------------- | ------------------------------------------------------------- | ------------------------ |
+| `SERVER_PORT`                   | Port API na komputerze                                        | `3000`                   |
+| `POSTGRES_DB`                   | Nazwa bazy danych                                             | `igneris`                |
+| `POSTGRES_USER`                 | Użytkownik bazy danych                                        | `igneris`                |
+| `POSTGRES_PASSWORD`             | Hasło bazy danych                                             | Wartość z `.env.example` |
+| `POSTGRES_PORT`                 | Port PostgreSQL na komputerze                                 | `5432`                   |
+| `ADMINER_PORT`                  | Port Adminera                                                 | `8080`                   |
+| `MAILPIT_SMTP_PORT`             | Port SMTP Mailpit na komputerze                               | `1025`                   |
+| `MAILPIT_UI_PORT`               | Port panelu WWW Mailpit na komputerze                         | `8025`                   |
+| `VERIFICATION_CODE_HMAC_SECRET` | Sekret serwerowy HMAC-SHA256 (min. 32 bajty)                  | Wartość z `.env.example` |
+| `SMTP_HOST`                     | Adres serwera SMTP (`mailpit` w Docker, `localhost` lokalnie) | `mailpit` / `localhost`  |
+| `SMTP_PORT`                     | Port serwera SMTP                                             | `1025`                   |
+| `SMTP_SECURE`                   | Implicit TLS (`true` np. dla portu 465)                       | `false`                  |
+| `SMTP_REQUIRE_TLS`              | Wymuszenie STARTTLS (bez wyłączania weryfikacji certyfikatów) | `false`                  |
+| `SMTP_USER` / `SMTP_PASSWORD`   | Opcjonalne poświadczenia SMTP (puste dla Mailpit)             | Puste lokalnie           |
+| `SMTP_FROM`                     | Adres nadawcy wiadomości                                      | `no-reply@igneris.local` |
 
-Docker Compose przekazuje do backendu zmienne `PORT`, `DATABASE_*`, `JWT_ACCESS_SECRET`, `VERIFICATION_CODE_HMAC_SECRET` oraz `SMTP_*` (domyślnie `SMTP_HOST=mailpit`). Przy uruchamianiu backendu lokalnie poza Dockerem plik `apps/server/.env` (na podstawie `apps/server/.env.example`) powinien wskazywać `SMTP_HOST=localhost`. Uruchomienie aplikacji nie wymaga działającego serwera SMTP.
+Docker Compose przekazuje do backendu zmienne `PORT`, `DATABASE_*`, `VERIFICATION_CODE_HMAC_SECRET` oraz `SMTP_*` (domyślnie `SMTP_HOST=mailpit`). Przy uruchamianiu backendu lokalnie poza Dockerem plik `apps/server/.env` (na podstawie `apps/server/.env.example`) powinien wskazywać `SMTP_HOST=localhost`. Uruchomienie aplikacji nie wymaga działającego serwera SMTP.
 
 Plik `.env` nie powinien być wersjonowany. Przykładowe dane dostępowe są przeznaczone wyłącznie do lokalnego środowiska developerskiego.
 
@@ -135,18 +134,17 @@ Najważniejsze zasady działania komendy:
 
 ## Rejestracja i weryfikacja adresu e-mail (Mailpit)
 
-Backend udostępnia endpointy uwierzytelniania chronione domyślnie globalnym `JwtAuthGuard` i `RolesGuard` (publiczne trasy oznaczone `@Public()`) oraz limitami `@nestjs/throttler`:
+Backend udostępnia endpointy uwierzytelniania chronione domyślnie globalnym `SessionAuthGuard` i `RolesGuard` (publiczne trasy oznaczone `@Public()`) oraz limitami `@nestjs/throttler`:
 
 - `POST /api/v1/auth/register` (`@Public`, `5/min`, HTTP 202) — rejestracja konta `MEMBER` / `PENDING` i wysłanie 6-cyfrowego kodu ważnego 10 minut.
 - `POST /api/v1/auth/verify-email` (`@Public`, `10/min`, HTTP 200) — potwierdzenie adresu e-mail (wymaga e-maila, hasła i kodu; maks. 5 błędnych prób).
 - `POST /api/v1/auth/resend-verification-code` (`@Public`, `5/min`, HTTP 202) — ponowne wysłanie kodu (odstęp 60 s, maks. 5 kodów na godzinę).
-- `POST /api/v1/auth/login` (`@Public`, `5/min`, HTTP 200) — logowanie konta `ACTIVE`, zwraca access token JWT (HS256, 15 min, claims `sub`/`sid`), jednorazowy refresh token (32 bajty base64url, sesja 30 dni) oraz dane użytkownika.
-- `POST /api/v1/auth/refresh` (`@Public`, `10/min`, HTTP 200) — atomowa rotacja refresh tokena bez przedłużania ważności sesji; ponowne użycie zużytego tokena unieważnia całą sesję.
-- `POST /api/v1/auth/logout` (wymaga Bearer JWT, HTTP 204) — unieważnia wyłącznie bieżącą sesję.
-- `GET /api/v1/auth/me` (wymaga Bearer JWT, HTTP 200) — zwraca podstawowe dane zalogowanego użytkownika (`id`, `email`, `role`, `status`, `departmentId`) na podstawie aktualnego stanu w bazie.
+- `POST /api/v1/auth/login` (`@Public`, `5/min`, HTTP 200, `Cache-Control: no-store`) — logowanie konta `ACTIVE`, tworzy sesję w PostgreSQL i zwraca losowy token sesyjny (32 bajty base64url, przechowywany wyłącznie jako skrót SHA-256), datę bezwzględnego wygaśnięcia (`expiresAt`, 30 dni od zalogowania; limit nieaktywności 7 dni z aktualizacją `lastActivityAt` maks. raz na 5 min) oraz dane użytkownika.
+- `POST /api/v1/auth/logout` (wymaga `Authorization: Bearer <token>`, HTTP 204) — unieważnia wyłącznie bieżącą sesję.
+- `GET /api/v1/auth/me` (wymaga `Authorization: Bearer <token>`, HTTP 200) — zwraca podstawowe dane zalogowanego użytkownika (`id`, `email`, `role`, `status`, `departmentId`) na podstawie aktualnego stanu w bazie.
 - `POST /api/v1/auth/forgot-password` (`@Public`, `5/min`, HTTP 202) — wysyła jednorazowy kod resetowania hasła (`PASSWORD_RESET`, ważny 10 min) dla kont `ACTIVE` i `PENDING` (również niezweryfikowanych); nie modyfikuje statusu ani sesji.
 - `POST /api/v1/auth/reset-password` (`@Public`, `5/min`, HTTP 204) — zmienia hasło po weryfikacji kodu `PASSWORD_RESET`, unieważnia wszystkie sesje oraz pozostałe niewykorzystane kody resetowania i weryfikacji e-maila; nie aktywuje konta ani nie wydaje tokenów.
-- `POST /api/v1/auth/change-password` (wymaga Bearer JWT, `5/min`, HTTP 204) — zmienia hasło po weryfikacji aktualnego hasła i unieważnia wszystkie sesje użytkownika oraz niewykorzystane kody resetowania.
+- `POST /api/v1/auth/change-password` (wymaga `Authorization: Bearer <token>`, `5/min`, HTTP 204) — zmienia hasło po weryfikacji aktualnego hasła i unieważnia wszystkie sesje użytkownika oraz niewykorzystane kody resetowania.
 
 ### Administracja kontami (`ADMIN`)
 

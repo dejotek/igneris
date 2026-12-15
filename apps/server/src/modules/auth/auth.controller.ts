@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Post,
@@ -27,7 +28,6 @@ import type {
   AuthMessageResponse,
   CurrentUserResponse,
   LoginResponse,
-  RefreshResponse,
   VerifyEmailResponse,
 } from '@igneris/contracts';
 import { ProblemDetailsDto } from '../../common/dto/problem-details.dto.js';
@@ -38,7 +38,6 @@ import { Public } from './decorators/public.decorator.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
-import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResendVerificationCodeDto } from './dto/resend-verification-code.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
@@ -175,12 +174,27 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
   @Throttle({ default: { limit: 5, ttl: ONE_MINUTE_MS } })
   @ApiOperation({
     summary: 'Logowanie użytkownika i rozpoczęcie sesji',
   })
   @ApiOkResponse({
-    description: 'Zwraca access token, refresh token oraz dane użytkownika.',
+    description:
+      'Zwraca token sesyjny, datę bezwzględnego wygaśnięcia sesji (30 dni od zalogowania; limit nieaktywności 7 dni) oraz dane użytkownika.',
+    schema: {
+      example: {
+        token: '43-znakowy-losowy-token-sesyjny-base64url-0',
+        expiresAt: '2026-05-01T12:00:00.000Z',
+        user: {
+          id: '11111111-1111-4111-8111-111111111111',
+          email: 'jan.kowalski@example.test',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          departmentId: '22222222-2222-4222-8222-222222222222',
+        },
+      },
+    },
   })
   @ApiBadRequestResponse({
     description: 'Błąd walidacji danych wejściowych.',
@@ -219,45 +233,6 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
-  @Public()
-  @Post('refresh')
-  @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: ONE_MINUTE_MS } })
-  @ApiOperation({
-    summary: 'Odnowienie tokenów z jednorazową rotacją refresh tokena',
-  })
-  @ApiOkResponse({
-    description: 'Zwraca nową parę access token oraz refresh token.',
-  })
-  @ApiBadRequestResponse({
-    description: 'Nieprawidłowy format tokena odświeżania.',
-    content: {
-      'application/problem+json': {
-        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
-      },
-    },
-  })
-  @ApiUnauthorizedResponse({
-    description:
-      'Token odświeżania jest nieprawidłowy, zużyty lub sesja wygasła.',
-    content: {
-      'application/problem+json': {
-        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
-      },
-    },
-  })
-  @ApiTooManyRequestsResponse({
-    description: 'Przekroczono limit żądań.',
-    content: {
-      'application/problem+json': {
-        schema: { $ref: getSchemaPath(ProblemDetailsDto) },
-      },
-    },
-  })
-  refresh(@Body() dto: RefreshTokenDto): Promise<RefreshResponse> {
-    return this.authService.refresh(dto);
-  }
-
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiBearerAuth()
@@ -268,7 +243,7 @@ export class AuthController {
     description: 'Bieżąca sesja została unieważniona.',
   })
   @ApiUnauthorizedResponse({
-    description: 'Brak ważnego tokena dostępowego lub aktywnej sesji.',
+    description: 'Brak ważnego tokena sesyjnego lub aktywnej sesji.',
     content: {
       'application/problem+json': {
         schema: { $ref: getSchemaPath(ProblemDetailsDto) },
@@ -298,7 +273,7 @@ export class AuthController {
     },
   })
   @ApiUnauthorizedResponse({
-    description: 'Brak ważnego tokena dostępowego lub aktywnej sesji.',
+    description: 'Brak ważnego tokena sesyjnego lub aktywnej sesji.',
     content: {
       'application/problem+json': {
         schema: { $ref: getSchemaPath(ProblemDetailsDto) },
@@ -400,7 +375,7 @@ export class AuthController {
     },
   })
   @ApiUnauthorizedResponse({
-    description: 'Brak ważnego tokena dostępowego lub aktywnej sesji.',
+    description: 'Brak ważnego tokena sesyjnego lub aktywnej sesji.',
     content: {
       'application/problem+json': {
         schema: { $ref: getSchemaPath(ProblemDetailsDto) },

@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   UserRole,
@@ -11,7 +10,6 @@ import type {
   AuthMessageResponse,
   CurrentUserResponse,
   LoginResponse,
-  RefreshResponse,
   VerifyEmailResponse,
 } from '@igneris/contracts';
 import { normalizeEmail } from '@igneris/shared';
@@ -23,23 +21,16 @@ import { MailService } from '../mail/mail.service.js';
 import { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import {
-  JWT_ACCESS_EXPIRES_IN_SECONDS,
-  JWT_ALGORITHM,
-  JWT_AUDIENCE,
-  JWT_ISSUER,
-  REFRESH_TOKEN_BYTES,
-  SESSION_TTL_MS,
+  SESSION_MAX_LIFETIME_MS,
+  SESSION_TOKEN_BYTES,
 } from './auth.constants.js';
-import type { AccessTokenPayload } from './auth.constants.js';
 import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
-import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { ResendVerificationCodeDto } from './dto/resend-verification-code.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 import type { VerifyEmailDto } from './dto/verify-email.dto.js';
-import { RefreshToken } from './entities/refresh-token.entity.js';
 import { Session } from './entities/session.entity.js';
 import { VerificationCode } from './entities/verification-code.entity.js';
 import { PasswordService } from './password.service.js';
@@ -69,11 +60,11 @@ export type SendVerificationCodeResult =
         | 'smtp_error';
     };
 
-function generateRefreshToken(): string {
-  return randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
+function generateSessionToken(): string {
+  return randomBytes(SESSION_TOKEN_BYTES).toString('base64url');
 }
 
-function hashRefreshToken(rawToken: string): string {
+function hashSessionToken(rawToken: string): string {
   return createHash('sha256').update(rawToken, 'utf8').digest('hex');
 }
 
@@ -93,27 +84,12 @@ export class AuthService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly dataSource: DataSource,
-    private readonly jwtService: JwtService,
     private readonly departmentsService: DepartmentsService,
     private readonly usersService: UsersService,
     private readonly passwordService: PasswordService,
     private readonly verificationCodesService: VerificationCodesService,
     private readonly mailService: MailService,
   ) {}
-
-  private signAccessToken(userId: string, sessionId: string): Promise<string> {
-    const payload: AccessTokenPayload = {
-      sub: userId,
-      sid: sessionId,
-    };
-
-    return this.jwtService.signAsync(payload, {
-      algorithm: JWT_ALGORITHM,
-      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-  }
 
   async register(dto: RegisterDto): Promise<AuthMessageResponse> {
     const departments = await this.departmentsService.findAll();
@@ -313,10 +289,10 @@ export class AuthService {
     this.assertAccountCanLogin(user);
 
     const verifiedPasswordHash = user.passwordHash;
-    const rawRefreshToken = generateRefreshToken();
-    const tokenHash = hashRefreshToken(rawRefreshToken);
+    const rawSessionToken = generateSessionToken();
+    const tokenHash = hashSessionToken(rawSessionToken);
 
-    const { sessionId, currentUser } = await this.dataSource.transaction(
+    const { expiresAt, currentUser } = await this.dataSource.transaction(
       async (manager) => {
         const lockedUser = await manager
           .getRepository(User)
@@ -337,139 +313,30 @@ export class AuthService {
         this.assertAccountCanLogin(lockedUser);
 
         const now = new Date();
-        const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
-
-        const sessionRepository = manager.getRepository(Session);
-        const session = await sessionRepository.save(
-          sessionRepository.create({
-            userId: lockedUser.id,
-            createdAt: now,
-            expiresAt,
-            revokedAt: null,
-          }),
+        const sessionExpiresAt = new Date(
+          now.getTime() + SESSION_MAX_LIFETIME_MS,
         );
 
-        await manager.getRepository(RefreshToken).insert({
-          sessionId: session.id,
+        await manager.getRepository(Session).insert({
+          userId: lockedUser.id,
           tokenHash,
           createdAt: now,
-          usedAt: null,
+          lastActivityAt: now,
+          expiresAt: sessionExpiresAt,
+          revokedAt: null,
         });
 
         return {
-          sessionId: session.id,
+          expiresAt: sessionExpiresAt,
           currentUser: toCurrentUserResponse(lockedUser),
         };
       },
     );
 
-    const accessToken = await this.signAccessToken(currentUser.id, sessionId);
-
     return {
-      accessToken,
-      refreshToken: rawRefreshToken,
-      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
+      token: rawSessionToken,
+      expiresAt: expiresAt.toISOString(),
       user: currentUser,
-    };
-  }
-
-  async refresh(dto: RefreshTokenDto): Promise<RefreshResponse> {
-    const tokenHash = hashRefreshToken(dto.refreshToken);
-
-    const tokenLookup = await this.dataSource
-      .getRepository(RefreshToken)
-      .createQueryBuilder('token')
-      .select(['token.id', 'token.sessionId'])
-      .where('token.tokenHash = :tokenHash', { tokenHash })
-      .getOne();
-
-    if (!tokenLookup) {
-      throw this.createInvalidRefreshTokenException();
-    }
-
-    const outcome = await this.dataSource.transaction(async (manager) => {
-      const session = await manager
-        .getRepository(Session)
-        .createQueryBuilder('session')
-        .setLock('pessimistic_write')
-        .where('session.id = :sessionId', { sessionId: tokenLookup.sessionId })
-        .getOne();
-
-      const now = new Date();
-
-      const token = await manager
-        .getRepository(RefreshToken)
-        .findOne({ where: { id: tokenLookup.id } });
-
-      if (!session || !token) {
-        return { ok: false as const };
-      }
-
-      if (token.usedAt !== null) {
-        if (session.revokedAt === null) {
-          await manager
-            .getRepository(Session)
-            .update({ id: session.id }, { revokedAt: now });
-        }
-
-        return { ok: false as const };
-      }
-
-      if (
-        session.revokedAt !== null ||
-        session.expiresAt.getTime() <= now.getTime()
-      ) {
-        return { ok: false as const };
-      }
-
-      const user = await manager
-        .getRepository(User)
-        .findOne({ where: { id: session.userId } });
-
-      if (
-        !user ||
-        user.status !== UserStatus.ACTIVE ||
-        user.emailVerifiedAt === null ||
-        user.approvedAt === null
-      ) {
-        return { ok: false as const };
-      }
-
-      await manager
-        .getRepository(RefreshToken)
-        .update({ id: token.id }, { usedAt: now });
-
-      const newRawRefreshToken = generateRefreshToken();
-      const newTokenHash = hashRefreshToken(newRawRefreshToken);
-
-      await manager.getRepository(RefreshToken).insert({
-        sessionId: session.id,
-        tokenHash: newTokenHash,
-        createdAt: now,
-        usedAt: null,
-      });
-
-      return {
-        ok: true as const,
-        userId: user.id,
-        sessionId: session.id,
-        refreshToken: newRawRefreshToken,
-      };
-    });
-
-    if (!outcome.ok) {
-      throw this.createInvalidRefreshTokenException();
-    }
-
-    const accessToken = await this.signAccessToken(
-      outcome.userId,
-      outcome.sessionId,
-    );
-
-    return {
-      accessToken,
-      refreshToken: outcome.refreshToken,
-      expiresIn: JWT_ACCESS_EXPIRES_IN_SECONDS,
     };
   }
 
@@ -709,13 +576,5 @@ export class AuthService {
         detail: 'Konto nie ma aktywnego dostępu do systemu.',
       });
     }
-  }
-
-  private createInvalidRefreshTokenException(): ApiException {
-    return new ApiException(HttpStatus.UNAUTHORIZED, {
-      code: 'INVALID_REFRESH_TOKEN',
-      title: 'Nieprawidłowy token odświeżania',
-      detail: 'Token odświeżania jest nieprawidłowy lub wygasł.',
-    });
   }
 }

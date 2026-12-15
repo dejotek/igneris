@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import type { EnvironmentVariables } from '../config/env.validation.js';
-import { RefreshToken } from '../modules/auth/entities/refresh-token.entity.js';
 import { Session } from '../modules/auth/entities/session.entity.js';
 import { VerificationCode } from '../modules/auth/entities/verification-code.entity.js';
 import { Department } from '../modules/departments/entities/department.entity.js';
@@ -12,7 +11,6 @@ export const DATABASE_ENTITIES = [
   Department,
   User,
   Session,
-  RefreshToken,
   VerificationCode,
 ] as const;
 

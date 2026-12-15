@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureApp } from '../src/config/configure-app.js';
 import { createDatabaseOptions } from '../src/database/database.options.js';
 import { CreateAuthModel1797258420228 } from '../src/database/migrations/1797258420228-CreateAuthModel.js';
+import { SwitchToStatefulSessions1797350000000 } from '../src/database/migrations/1797350000000-SwitchToStatefulSessions.js';
 import { AuthModule } from '../src/modules/auth/auth.module.js';
 import { VerificationCode } from '../src/modules/auth/entities/verification-code.entity.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
@@ -60,8 +61,6 @@ describe('Auth registration, verification, resend, and throttling (e2e)', () => 
           ignoreEnvFile: true,
           load: [
             () => ({
-              JWT_ACCESS_SECRET:
-                'e2e_jwt_access_secret_at_least_32_bytes_key_value',
               VERIFICATION_CODE_HMAC_SECRET:
                 'e2e_verification_code_hmac_secret_min_32_bytes_key',
               SMTP_HOST: 'localhost',
@@ -75,7 +74,10 @@ describe('Auth registration, verification, resend, and throttling (e2e)', () => 
         ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
         TypeOrmModule.forRoot({
           ...createDatabaseOptions(testDbEnv),
-          migrations: [CreateAuthModel1797258420228],
+          migrations: [
+            CreateAuthModel1797258420228,
+            SwitchToStatefulSessions1797350000000,
+          ],
           logging: false,
         }),
         DepartmentsModule,
@@ -124,7 +126,6 @@ describe('Auth registration, verification, resend, and throttling (e2e)', () => 
     await dataSource.query(`
       TRUNCATE TABLE
         verification_codes,
-        refresh_tokens,
         sessions,
         users,
         departments
