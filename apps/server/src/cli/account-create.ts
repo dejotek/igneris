@@ -1,6 +1,8 @@
 import 'reflect-metadata';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DepartmentsService } from '../modules/departments/departments.service.js';
@@ -11,68 +13,153 @@ import {
 } from './account-create.runner.js';
 import type { AccountCreateCliIo } from './account-create.runner.js';
 
-async function askVisible(prompt: string): Promise<string> {
+export interface TerminalInputStream extends NodeJS.ReadableStream {
+  isTTY?: boolean;
+  isRaw?: boolean;
+  setRawMode?: (mode: boolean) => void;
+}
+
+function isReadlineClosedError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const code = (error as Error & { code?: unknown }).code;
+
+  return (
+    error.name === 'AbortError' ||
+    code === 'ABORT_ERR' ||
+    code === 'ERR_USE_AFTER_CLOSE' ||
+    error.message.includes('readline was closed')
+  );
+}
+
+export async function askVisible(
+  prompt: string,
+  input: TerminalInputStream = stdin,
+  output: NodeJS.WritableStream = stdout,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (signal?.aborted) {
+    throw new CliCancelledError();
+  }
+
+  const promptAbort = new AbortController();
+  const onParentAbort = () => {
+    promptAbort.abort();
+  };
+
+  signal?.addEventListener('abort', onParentAbort, { once: true });
+
   const rl = createInterface({
-    input: stdin,
-    output: stdout,
+    input,
+    output,
   });
 
   const onSigint = () => {
+    promptAbort.abort();
     rl.close();
   };
 
+  const onClose = () => {
+    promptAbort.abort();
+  };
+
   rl.once('SIGINT', onSigint);
+  rl.once('close', onClose);
 
   try {
-    return await rl.question(prompt);
+    return await rl.question(prompt, { signal: promptAbort.signal });
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === 'AbortError' ||
-        error.message.includes('readline was closed'))
-    ) {
+    if (promptAbort.signal.aborted || isReadlineClosedError(error)) {
       throw new CliCancelledError();
     }
 
     throw error;
   } finally {
+    signal?.removeEventListener('abort', onParentAbort);
     rl.off('SIGINT', onSigint);
+    rl.off('close', onClose);
     rl.close();
   }
 }
 
-async function askHidden(prompt: string): Promise<string> {
-  stdout.write(prompt);
+export async function askHidden(
+  prompt: string,
+  input: TerminalInputStream = stdin,
+  output: NodeJS.WritableStream = stdout,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (signal?.aborted) {
+    throw new CliCancelledError();
+  }
 
-  return new Promise<string>((resolve, reject) => {
+  output.write(prompt);
+
+  return new Promise<string>((resolvePrompt, rejectPrompt) => {
     let value = '';
-    const wasRaw = stdin.isRaw;
+    let settled = false;
+    const wasRaw = Boolean(input.isRaw);
 
     const cleanup = () => {
-      stdin.off('data', onData);
-      if (stdin.isTTY) {
-        stdin.setRawMode(Boolean(wasRaw));
+      input.off('data', onData);
+      input.off('end', onClosed);
+      input.off('close', onClosed);
+      signal?.removeEventListener('abort', onAbort);
+
+      if (input.isTTY && typeof input.setRawMode === 'function') {
+        input.setRawMode(wasRaw);
       }
-      stdin.pause();
+
+      input.pause();
     };
 
-    const onData = (chunk: string) => {
+    const cancel = () => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      output.write('\n');
+      rejectPrompt(new CliCancelledError());
+    };
+
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      output.write('\n');
+      resolvePrompt(value);
+    };
+
+    const onClosed = () => {
+      cancel();
+    };
+
+    const onAbort = () => {
+      cancel();
+    };
+
+    const onData = (rawChunk: string | Buffer) => {
+      const chunk =
+        typeof rawChunk === 'string' ? rawChunk : rawChunk.toString('utf8');
+
       if (chunk.startsWith('\u001b')) {
         return;
       }
 
       for (const char of chunk) {
         if (char === '\r' || char === '\n') {
-          cleanup();
-          stdout.write('\n');
-          resolve(value);
+          finish();
           return;
         }
 
         if (char === '\u0003' || char === '\u0004') {
-          cleanup();
-          stdout.write('\n');
-          reject(new CliCancelledError());
+          cancel();
           return;
         }
 
@@ -87,13 +174,35 @@ async function askHidden(prompt: string): Promise<string> {
       }
     };
 
-    stdin.setEncoding('utf8');
-    if (stdin.isTTY) {
-      stdin.setRawMode(true);
+    input.setEncoding('utf8');
+    if (input.isTTY && typeof input.setRawMode === 'function') {
+      input.setRawMode(true);
     }
-    stdin.resume();
-    stdin.on('data', onData);
+
+    input.resume();
+    input.on('data', onData);
+    input.once('end', onClosed);
+    input.once('close', onClosed);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+function restoreTerminal(): void {
+  if (stdin.isTTY && stdin.isRaw) {
+    stdin.setRawMode(false);
+  }
+
+  stdin.pause();
+}
+
+function isDirectExecution(): boolean {
+  const entryPath = process.argv[1];
+
+  if (!entryPath) {
+    return false;
+  }
+
+  return pathToFileURL(resolve(entryPath)).href === import.meta.url;
 }
 
 async function main(): Promise<void> {
@@ -113,6 +222,15 @@ async function main(): Promise<void> {
     return;
   }
 
+  const abortController = new AbortController();
+  const onSignal = () => {
+    restoreTerminal();
+    abortController.abort();
+  };
+
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
+
   let app: Awaited<
     ReturnType<typeof NestFactory.createApplicationContext>
   > | null = null;
@@ -123,13 +241,20 @@ async function main(): Promise<void> {
       logger: ['error', 'warn'],
     });
 
+    if (abortController.signal.aborted) {
+      console.log('Operacja została anulowana. Nie zapisano żadnych danych.');
+      return;
+    }
+
     const configService = app.get(ConfigService);
     const departmentsService = app.get(DepartmentsService);
     const usersService = app.get(UsersService);
 
     const io: AccountCreateCliIo = {
-      ask: askVisible,
-      askHidden,
+      ask: (prompt) =>
+        askVisible(prompt, stdin, stdout, abortController.signal),
+      askHidden: (prompt) =>
+        askHidden(prompt, stdin, stdout, abortController.signal),
       print: (message) => console.log(message),
       printError: (message) => console.error(message),
     };
@@ -156,10 +281,16 @@ async function main(): Promise<void> {
     );
     process.exitCode = 1;
   } finally {
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    restoreTerminal();
+
     if (app) {
       await app.close();
     }
   }
 }
 
-await main();
+if (isDirectExecution()) {
+  await main();
+}
