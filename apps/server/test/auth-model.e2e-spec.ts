@@ -1,7 +1,4 @@
 import 'reflect-metadata';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { loadEnvFile } from 'node:process';
 import {
   UserRole,
   UserStatus,
@@ -16,78 +13,12 @@ import { Session } from '../src/modules/auth/entities/session.entity.js';
 import { VerificationCode } from '../src/modules/auth/entities/verification-code.entity.js';
 import { Department } from '../src/modules/departments/entities/department.entity.js';
 import { User } from '../src/modules/users/entities/user.entity.js';
-
-const testEnvFile = resolve(process.cwd(), '.env.test');
-
-if (existsSync(testEnvFile)) {
-  loadEnvFile(testEnvFile);
-}
+import {
+  assertConnectedToTestDatabase,
+  getTestDatabaseEnvironment,
+} from './test-database.helper.js';
 
 const NON_EXISTENT_UUID = '00000000-0000-4000-8000-000000000001';
-
-function getTestDatabaseEnvironment() {
-  const host = process.env.TEST_DATABASE_HOST?.trim();
-  const rawPort = process.env.TEST_DATABASE_PORT?.trim();
-  const databaseName = process.env.TEST_DATABASE_NAME?.trim();
-  const username = process.env.TEST_DATABASE_USER?.trim();
-  const password = process.env.TEST_DATABASE_PASSWORD?.trim();
-
-  const missingVariables: string[] = [];
-
-  if (!host) missingVariables.push('TEST_DATABASE_HOST');
-  if (!rawPort) missingVariables.push('TEST_DATABASE_PORT');
-  if (!databaseName) missingVariables.push('TEST_DATABASE_NAME');
-  if (!username) missingVariables.push('TEST_DATABASE_USER');
-  if (!password) missingVariables.push('TEST_DATABASE_PASSWORD');
-
-  if (missingVariables.length > 0) {
-    throw new Error(
-      `Missing explicit test database configuration: ${missingVariables.join(', ')}. Configure apps/server/.env.test (from .env.test.example) or set TEST_DATABASE_* environment variables.`,
-    );
-  }
-
-  const port = Number(rawPort);
-
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(
-      'Invalid TEST_DATABASE_PORT value. Expected an integer between 1 and 65535.',
-    );
-  }
-
-  const resolvedHost = host as string;
-  const resolvedDatabaseName = databaseName as string;
-  const resolvedUsername = username as string;
-  const resolvedPassword = password as string;
-
-  const devDatabaseName = process.env.DATABASE_NAME?.trim();
-  const devDatabaseUser = process.env.DATABASE_USER?.trim();
-
-  if (!/_test$/i.test(resolvedDatabaseName)) {
-    throw new Error(
-      `Refusing to run destructive database tests against non-test database "${resolvedDatabaseName}". TEST_DATABASE_NAME must end with "_test".`,
-    );
-  }
-
-  if (devDatabaseName && resolvedDatabaseName === devDatabaseName) {
-    throw new Error(
-      `Refusing to run destructive database tests against DATABASE_NAME "${devDatabaseName}". Use a dedicated test database.`,
-    );
-  }
-
-  if (devDatabaseUser && resolvedUsername === devDatabaseUser) {
-    throw new Error(
-      `Refusing to run destructive database tests with DATABASE_USER "${devDatabaseUser}". Use a dedicated test database user.`,
-    );
-  }
-
-  return {
-    DATABASE_HOST: resolvedHost,
-    DATABASE_PORT: port,
-    DATABASE_NAME: resolvedDatabaseName,
-    DATABASE_USER: resolvedUsername,
-    DATABASE_PASSWORD: resolvedPassword,
-  };
-}
 
 async function expectPostgresError(
   action: () => Promise<unknown>,
@@ -127,16 +58,7 @@ describe('Auth database model and migration (PostgreSQL integration)', () => {
     });
 
     await dataSource.initialize();
-
-    const [{ current_database: currentDb }] = (await dataSource.query(
-      'SELECT current_database()',
-    )) as [{ current_database: string }];
-
-    if (!/_test$/i.test(currentDb)) {
-      throw new Error(
-        `Safety check failed: connected to "${currentDb}", expected a *_test database.`,
-      );
-    }
+    await assertConnectedToTestDatabase(dataSource);
 
     await dataSource.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     await dataSource.runMigrations();

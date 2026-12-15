@@ -105,6 +105,22 @@ pnpm dev:server
 
 Nie uruchamiaj go jednocześnie z kontenerem backendu na tym samym porcie. Po podłączeniu bazy danych lokalne uruchomienie będzie wymagało ustawienia odpowiednich zmiennych połączenia z PostgreSQL.
 
+## Tworzenie konta przez CLI (`pnpm account:create`)
+
+Zaufany operator systemu może utworzyć pierwszą jednostkę oraz konta użytkowników z rolą `ADMIN`, `SUPERVISOR` lub `MEMBER` bezpośrednio z terminala (bez uruchamiania serwera HTTP):
+
+```bash
+pnpm account:create
+```
+
+Najważniejsze zasady działania komendy:
+
+- Komenda działa wyłącznie interaktywnie w terminalu (TTY) i nie przyjmuje hasła ani parametrów w argumentach polecenia.
+- Hasło jest ukryte podczas wpisywania, musi mieć od 15 do 128 znaków Unicode (bez automatycznego przycinania) i jest haszowane algorytmem Argon2id (`m=19456 KiB`, `t=2`, `p=1`).
+- Przed zapisem wyświetlane jest podsumowanie (docelowa baza danych bez poświadczeń, jednostka, znormalizowany adres e-mail, rola) i wymagane jest wyraźne potwierdzenie.
+- Jeżeli w bazie nie ma jeszcze żadnej jednostki, operator może potwierdzić jej utworzenie — jednostka i konto są wówczas zapisywane atomowo w jednej transakcji. Jeżeli istnieje wiele jednostek, operacja zostaje przerwana.
+- Konto utworzone przez CLI otrzymuje `status = PENDING`, `approvedAt = <bieżąca data>`, `approvedById = null` oraz `emailVerifiedAt = null` — wymaga potwierdzenia adresu e-mail (wysyłka wiadomości zostanie dodana w `IGN-T02-C`).
+
 ## Kompilacja i testy
 
 Poniższe polecenia wykonuj z głównego katalogu repozytorium.

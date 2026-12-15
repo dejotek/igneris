@@ -19,6 +19,7 @@
 		"db:migrate": "pnpm --filter ./apps/server run migration:run",
 		"db:revert": "pnpm --filter ./apps/server run migration:revert",
 		"db:status": "pnpm --filter ./apps/server run migration:show",
+		"account:create": "pnpm build:packages && pnpm --filter ./apps/server run account:create",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"format:server": "prettier --write apps/server",

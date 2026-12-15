@@ -3,6 +3,7 @@ packages:
     - "packages/*"
 
 allowBuilds:
-    "@scarf/scarf": set this to true or false
+    "@scarf/scarf": false
+    "argon2": false
 
 nodeLinker: hoisted
