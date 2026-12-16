@@ -132,7 +132,7 @@ async function promptEmail(io: AccountCreateCliIo): Promise<string> {
 async function promptPassword(io: AccountCreateCliIo): Promise<string> {
   while (true) {
     const password = await io.askHidden(
-      `Hasło (${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} znaków): `,
+      `Hasło (${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} znaków): `,
     );
 
     if (!isValidPassword(password)) {

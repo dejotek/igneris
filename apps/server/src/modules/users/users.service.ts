@@ -432,8 +432,6 @@ export class UsersService {
     manager: EntityManager,
     actor: AdminActorContext,
   ): Promise<void> {
-    // Lock Department first to serialize administrative mutations within the
-    // department (such as last-admin checks) without deadlocking with user/session locks.
     await manager
       .getRepository(Department)
       .createQueryBuilder('department')
