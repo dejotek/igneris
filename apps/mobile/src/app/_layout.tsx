@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -13,6 +13,29 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function SessionRestoreErrorView() {
 	const { restoreError, retryRestoreSession, clearLocalSession } = useAuth();
+	const [clearing, setClearing] = useState(false);
+	const [localLogoutError, setLocalLogoutError] = useState<string | null>(null);
+
+	async function handleLocalLogout() {
+		if (clearing) {
+			return;
+		}
+
+		setLocalLogoutError(null);
+		setClearing(true);
+
+		try {
+			const result = await clearLocalSession(
+				"Usunięto lokalną sesję. Zaloguj się ponownie, aby kontynuować.",
+			);
+
+			if (!result.ok) {
+				setLocalLogoutError(result.error);
+			}
+		} finally {
+			setClearing(false);
+		}
+	}
 
 	return (
 		<Screen
@@ -41,6 +64,8 @@ function SessionRestoreErrorView() {
 					}
 				/>
 
+				{localLogoutError ? <ErrorMessage message={localLogoutError} /> : null}
+
 				<Text style={styles.restoreHint}>
 					Sprawdź połączenie z internetem i ponów próbę. Jeśli chcesz zalogować się na
 					inne konto, możesz wylogować się lokalnie.
@@ -48,6 +73,7 @@ function SessionRestoreErrorView() {
 
 				<Button
 					title="Ponów połączenie"
+					disabled={clearing}
 					onPress={() => {
 						void retryRestoreSession();
 					}}
@@ -56,10 +82,10 @@ function SessionRestoreErrorView() {
 				<Button
 					title="Wyloguj lokalnie"
 					variant="secondary"
+					loading={clearing}
+					disabled={clearing}
 					onPress={() => {
-						void clearLocalSession(
-							"Usunięto lokalną sesję. Zaloguj się ponownie, aby kontynuować.",
-						);
+						void handleLocalLogout();
 					}}
 				/>
 			</Card>

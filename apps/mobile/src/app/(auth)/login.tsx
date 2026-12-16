@@ -26,6 +26,10 @@ export default function LoginScreen() {
 	useFocusEffect(
 		useCallback(() => {
 			clearDraft();
+
+			return () => {
+				setPassword("");
+			};
 		}, [clearDraft]),
 	);
 
@@ -52,6 +56,7 @@ export default function LoginScreen() {
 
 		try {
 			await login(normalizeEmail(email), password);
+			setPassword("");
 		} catch (error) {
 			const code = getApiErrorCode(error);
 			setSubmitErrorCode(code);

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { UserRole, UserStatus, type CurrentUserResponse } from "@igneris/contracts";
+import {
+	UserRole,
+	UserStatus,
+	type CurrentUserResponse,
+	type LoginResponse,
+} from "@igneris/contracts";
 import { ApiError, HttpError, NetworkError } from "@/lib/api/api-error";
 import { SessionController, type SessionAuthApi } from "./session-controller";
 import type { SessionTokenStorage } from "./session-storage";
@@ -192,12 +197,14 @@ describe("SessionController", () => {
 		});
 
 		const firstPromise = controller.restoreSession();
-		await Promise.resolve();
-		expect(getCurrentUser).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => {
+			expect(getCurrentUser).toHaveBeenCalledTimes(1);
+		});
 
 		const secondPromise = controller.restoreSession();
-		await Promise.resolve();
-		expect(getCurrentUser).toHaveBeenCalledTimes(2);
+		await vi.waitFor(() => {
+			expect(getCurrentUser).toHaveBeenCalledTimes(2);
+		});
 
 		secondRequest.resolve(ADMIN_USER);
 		await secondPromise;
@@ -264,6 +271,7 @@ describe("SessionController", () => {
 		expect(controller.getToken()).toBe("token-new");
 
 		controller.handleUnauthorized("token-new");
+		await Promise.resolve();
 
 		expect(storage.deleteSpy).toHaveBeenCalledTimes(1);
 		expect(controller.getState()).toMatchObject({
@@ -330,8 +338,9 @@ describe("SessionController", () => {
 		});
 
 		await controller.restoreSession();
-		await controller.handlePasswordChanged();
+		const result = await controller.handlePasswordChanged();
 
+		expect(result).toEqual({ ok: true });
 		expect(storage.currentToken).toBeNull();
 		expect(controller.getState()).toMatchObject({
 			status: "unauthenticated",
@@ -339,5 +348,240 @@ describe("SessionController", () => {
 			token: null,
 		});
 		expect(controller.getState().notice).toContain("Hasło zostało zmienione");
+	});
+
+	it("transitions to restore_error when reading token from SecureStore fails", async () => {
+		const storage: SessionTokenStorage = {
+			getToken: vi
+				.fn()
+				.mockRejectedValue(
+					new Error("Nie udało się odczytać sesji z bezpiecznego magazynu urządzenia."),
+				),
+			saveToken: vi.fn(),
+			deleteToken: vi.fn(),
+		};
+		const api: SessionAuthApi = {
+			login: vi.fn(),
+			logout: vi.fn(),
+			getCurrentUser: vi.fn(),
+		};
+
+		const controller = new SessionController(storage, api);
+		await controller.restoreSession();
+
+		expect(api.getCurrentUser).not.toHaveBeenCalled();
+		expect(controller.getState()).toMatchObject({
+			status: "restore_error",
+			user: null,
+			restoreError: "Nie udało się odczytać sesji z bezpiecznego magazynu urządzenia.",
+		});
+	});
+
+	it("reports failure and does not claim local logout when deleteToken fails", async () => {
+		const storage = createMemoryStorage("active-token");
+		storage.deleteToken = vi
+			.fn()
+			.mockRejectedValue(
+				new Error("Nie udało się usunąć sesji z bezpiecznego magazynu urządzenia."),
+			);
+
+		const controller = new SessionController(storage, {
+			login: vi.fn(),
+			logout: vi.fn().mockResolvedValue(undefined),
+			getCurrentUser: vi.fn().mockResolvedValue(SAMPLE_USER),
+		});
+
+		await controller.restoreSession();
+
+		const localResult = await controller.clearLocalSession("Wylogowano lokalnie.");
+		expect(localResult.ok).toBe(false);
+		expect(controller.getState().status).toBe("authenticated");
+		expect(controller.getState().notice).toBeNull();
+
+		const logoutResult = await controller.logout();
+		expect(logoutResult.ok).toBe(false);
+		expect(controller.getState().status).toBe("authenticated");
+	});
+
+	it("rejects login and does not authenticate when saveToken fails", async () => {
+		const storage = createMemoryStorage(null);
+		storage.saveToken = vi
+			.fn()
+			.mockRejectedValue(
+				new Error("Nie udało się zapisać sesji w bezpiecznym magazynie urządzenia."),
+			);
+
+		const controller = new SessionController(storage, {
+			login: vi.fn().mockResolvedValue({
+				token: "token-1",
+				expiresAt: "2027-01-15T00:00:00.000Z",
+				user: SAMPLE_USER,
+			}),
+			logout: vi.fn(),
+			getCurrentUser: vi.fn(),
+		});
+
+		await controller.restoreSession();
+
+		await expect(controller.login("druh@osp.test", "bezpieczne-haslo-testowe")).rejects.toThrow(
+			"Nie udało się zapisać sesji w bezpiecznym magazynie urządzenia.",
+		);
+
+		expect(controller.getState()).toMatchObject({
+			status: "unauthenticated",
+			user: null,
+			token: null,
+		});
+	});
+
+	it("ignores stale login response when a newer login finishes first", async () => {
+		const storage = createMemoryStorage(null);
+		const firstLogin = createDeferred<LoginResponse>();
+		const secondLogin = createDeferred<LoginResponse>();
+
+		const loginMock = vi
+			.fn()
+			.mockReturnValueOnce(firstLogin.promise)
+			.mockReturnValueOnce(secondLogin.promise);
+
+		const controller = new SessionController(storage, {
+			login: loginMock,
+			logout: vi.fn(),
+			getCurrentUser: vi.fn(),
+		});
+
+		const firstPromise = controller.login("druh@osp.test", "bezpieczne-haslo-1");
+		const secondPromise = controller.login("admin@osp.test", "bezpieczne-haslo-2");
+
+		secondLogin.resolve({
+			token: "token-newer",
+			expiresAt: "2027-01-15T00:00:00.000Z",
+			user: ADMIN_USER,
+		});
+		await secondPromise;
+
+		firstLogin.resolve({
+			token: "token-older",
+			expiresAt: "2027-01-15T00:00:00.000Z",
+			user: SAMPLE_USER,
+		});
+		await firstPromise;
+
+		expect(storage.currentToken).toBe("token-newer");
+		expect(storage.saveSpy).toHaveBeenCalledTimes(1);
+		expect(controller.getState()).toMatchObject({
+			status: "authenticated",
+			user: ADMIN_USER,
+			token: "token-newer",
+		});
+	});
+
+	it("does not overwrite session when stale login resolves after clearLocalSession", async () => {
+		const storage = createMemoryStorage(null);
+		const slowLogin = createDeferred<LoginResponse>();
+
+		const controller = new SessionController(storage, {
+			login: vi.fn().mockReturnValue(slowLogin.promise),
+			logout: vi.fn(),
+			getCurrentUser: vi.fn(),
+		});
+
+		const loginPromise = controller.login("druh@osp.test", "bezpieczne-haslo-1");
+		await controller.clearLocalSession("Wylogowano lokalnie.");
+
+		slowLogin.resolve({
+			token: "stale-token",
+			expiresAt: "2027-01-15T00:00:00.000Z",
+			user: SAMPLE_USER,
+		});
+		await loginPromise;
+
+		expect(storage.currentToken).toBeNull();
+		expect(storage.saveSpy).not.toHaveBeenCalled();
+		expect(controller.getState()).toMatchObject({
+			status: "unauthenticated",
+			user: null,
+			token: null,
+		});
+	});
+
+	it("does not clear newer session when stale logout resolves after newer login", async () => {
+		const storage = createMemoryStorage("token-old");
+		const slowLogout = createDeferred<void>();
+
+		const controller = new SessionController(storage, {
+			login: vi.fn().mockResolvedValue({
+				token: "token-new",
+				expiresAt: "2027-01-15T00:00:00.000Z",
+				user: ADMIN_USER,
+			}),
+			logout: vi.fn().mockReturnValue(slowLogout.promise),
+			getCurrentUser: vi.fn().mockResolvedValue(SAMPLE_USER),
+		});
+
+		await controller.restoreSession();
+
+		const logoutPromise = controller.logout();
+		await controller.login("admin@osp.test", "bezpieczne-haslo-2");
+
+		slowLogout.resolve(undefined);
+		const logoutResult = await logoutPromise;
+
+		expect(logoutResult.ok).toBe(false);
+		expect(storage.currentToken).toBe("token-new");
+		expect(storage.deleteSpy).not.toHaveBeenCalled();
+		expect(controller.getState()).toMatchObject({
+			status: "authenticated",
+			user: ADMIN_USER,
+			token: "token-new",
+		});
+	});
+
+	it("serializes deleteToken and saveToken so newer login token is preserved after handleUnauthorized", async () => {
+		const operations: string[] = [];
+		const slowDelete = createDeferred<void>();
+		let storedToken: string | null = "token-old";
+
+		const storage: SessionTokenStorage = {
+			getToken: vi.fn(async () => storedToken),
+			saveToken: vi.fn(async (token: string) => {
+				operations.push(`save:${token}`);
+				storedToken = token;
+			}),
+			deleteToken: vi.fn(async () => {
+				operations.push("delete:start");
+				await slowDelete.promise;
+				operations.push("delete:end");
+				storedToken = null;
+			}),
+		};
+
+		const controller = new SessionController(storage, {
+			login: vi.fn().mockResolvedValue({
+				token: "token-fresh",
+				expiresAt: "2027-01-15T00:00:00.000Z",
+				user: ADMIN_USER,
+			}),
+			logout: vi.fn(),
+			getCurrentUser: vi.fn().mockResolvedValue(SAMPLE_USER),
+		});
+
+		await controller.restoreSession();
+
+		controller.handleUnauthorized("token-old");
+		await Promise.resolve();
+
+		const loginPromise = controller.login("admin@osp.test", "bezpieczne-haslo-2");
+
+		slowDelete.resolve(undefined);
+		await loginPromise;
+
+		expect(operations).toEqual(["delete:start", "delete:end", "save:token-fresh"]);
+		expect(storedToken).toBe("token-fresh");
+		expect(controller.getState()).toMatchObject({
+			status: "authenticated",
+			user: ADMIN_USER,
+			token: "token-fresh",
+		});
 	});
 });

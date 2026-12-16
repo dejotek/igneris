@@ -20,6 +20,13 @@ export type LogoutResult =
 			isNetworkError: boolean;
 	  };
 
+export type ClearLocalSessionResult =
+	| { ok: true }
+	| {
+			ok: false;
+			error: string;
+	  };
+
 export interface SessionAuthApi {
 	login: (input: { email: string; password: string }) => Promise<LoginResponse>;
 	logout: (token: string) => Promise<void>;
@@ -39,6 +46,7 @@ export const INITIAL_SESSION_STATE: SessionState = {
 export class SessionController {
 	private state: SessionState = { ...INITIAL_SESSION_STATE };
 	private generation = 0;
+	private storageQueue: Promise<void> = Promise.resolve();
 	private listeners = new Set<StateListener>();
 
 	constructor(
@@ -70,6 +78,28 @@ export class SessionController {
 		}
 	}
 
+	private enqueueStorage<T>(
+		requestId: number,
+		operation: () => Promise<T>,
+	): Promise<{ executed: true; value: T } | { executed: false }> {
+		const run = this.storageQueue.then(async () => {
+			if (requestId !== this.generation) {
+				return { executed: false as const };
+			}
+
+			const value = await operation();
+
+			return { executed: true as const, value };
+		});
+
+		this.storageQueue = run.then(
+			() => undefined,
+			() => undefined,
+		);
+
+		return run;
+	}
+
 	clearNotice(): void {
 		if (!this.state.notice) {
 			return;
@@ -99,9 +129,34 @@ export class SessionController {
 			notice: null,
 		});
 
-		const storedToken = await this.storage.getToken();
+		let storedToken: string | null;
 
-		if (requestId !== this.generation) {
+		try {
+			const storageResult = await this.enqueueStorage(requestId, () =>
+				this.storage.getToken(),
+			);
+
+			if (!storageResult.executed || requestId !== this.generation) {
+				return;
+			}
+
+			storedToken = storageResult.value;
+		} catch (error) {
+			if (requestId !== this.generation) {
+				return;
+			}
+
+			this.setState({
+				status: "restore_error",
+				user: null,
+				token: this.state.token,
+				restoreError: getErrorMessage(
+					error,
+					"Nie udało się odczytać sesji z bezpiecznego magazynu urządzenia.",
+				),
+				notice: null,
+			});
+
 			return;
 		}
 
@@ -137,9 +192,30 @@ export class SessionController {
 			}
 
 			if (isUnauthorizedError(error)) {
-				await this.storage.deleteToken();
+				try {
+					const deleteResult = await this.enqueueStorage(requestId, () =>
+						this.storage.deleteToken(),
+					);
 
-				if (requestId !== this.generation) {
+					if (!deleteResult.executed || requestId !== this.generation) {
+						return;
+					}
+				} catch (storageError) {
+					if (requestId !== this.generation) {
+						return;
+					}
+
+					this.setState({
+						status: "restore_error",
+						user: null,
+						token: null,
+						restoreError: getErrorMessage(
+							storageError,
+							"Nie udało się usunąć nieważnej sesji z bezpiecznego magazynu urządzenia.",
+						),
+						notice: null,
+					});
+
 					return;
 				}
 
@@ -168,12 +244,18 @@ export class SessionController {
 	}
 
 	async login(email: string, password: string): Promise<CurrentUserResponse> {
-		const response = await this.api.login({ email, password });
 		const requestId = ++this.generation;
-
-		await this.storage.saveToken(response.token);
+		const response = await this.api.login({ email, password });
 
 		if (requestId !== this.generation) {
+			return response.user;
+		}
+
+		const saveResult = await this.enqueueStorage(requestId, () =>
+			this.storage.saveToken(response.token),
+		);
+
+		if (!saveResult.executed || requestId !== this.generation) {
 			return response.user;
 		}
 
@@ -189,16 +271,37 @@ export class SessionController {
 	}
 
 	async logout(): Promise<LogoutResult> {
+		const requestId = ++this.generation;
 		const currentToken = this.state.token;
 
 		if (!currentToken) {
-			await this.clearLocalSession("Wylogowano z aplikacji.");
+			const cleared = await this.clearLocalSessionForRequest(
+				requestId,
+				"Wylogowano z aplikacji.",
+			);
+
+			if (!cleared.ok) {
+				return {
+					ok: false,
+					error: cleared.error,
+					isNetworkError: false,
+				};
+			}
+
 			return { ok: true };
 		}
 
 		try {
 			await this.api.logout(currentToken);
 		} catch (error) {
+			if (requestId !== this.generation) {
+				return {
+					ok: false,
+					error: "Operacja wylogowania została zastąpiona przez nowsze żądanie.",
+					isNetworkError: false,
+				};
+			}
+
 			if (!isUnauthorizedError(error)) {
 				return {
 					ok: false,
@@ -211,12 +314,60 @@ export class SessionController {
 			}
 		}
 
-		await this.clearLocalSession("Wylogowano z aplikacji.");
+		if (requestId !== this.generation) {
+			return {
+				ok: false,
+				error: "Operacja wylogowania została zastąpiona przez nowsze żądanie.",
+				isNetworkError: false,
+			};
+		}
+
+		const cleared = await this.clearLocalSessionForRequest(
+			requestId,
+			"Wylogowano z aplikacji.",
+		);
+
+		if (!cleared.ok) {
+			return {
+				ok: false,
+				error: cleared.error,
+				isNetworkError: false,
+			};
+		}
+
 		return { ok: true };
 	}
 
-	async clearLocalSession(notice: string | null = null): Promise<void> {
+	async clearLocalSession(notice: string | null = null): Promise<ClearLocalSessionResult> {
 		const requestId = ++this.generation;
+
+		return this.clearLocalSessionForRequest(requestId, notice);
+	}
+
+	private async clearLocalSessionForRequest(
+		requestId: number,
+		notice: string | null,
+	): Promise<ClearLocalSessionResult> {
+		try {
+			const deleteResult = await this.enqueueStorage(requestId, () =>
+				this.storage.deleteToken(),
+			);
+
+			if (!deleteResult.executed || requestId !== this.generation) {
+				return {
+					ok: false,
+					error: "Operacja została zastąpiona przez nowsze żądanie.",
+				};
+			}
+		} catch (error) {
+			return {
+				ok: false,
+				error: getErrorMessage(
+					error,
+					"Nie udało się usunąć sesji z bezpiecznego magazynu urządzenia.",
+				),
+			};
+		}
 
 		this.setState({
 			status: "unauthenticated",
@@ -226,19 +377,13 @@ export class SessionController {
 			notice,
 		});
 
-		try {
-			await this.storage.deleteToken();
-		} catch {
-			// Local in-memory session is already cleared.
-		}
-
-		if (requestId !== this.generation) {
-			return;
-		}
+		return { ok: true };
 	}
 
-	async handlePasswordChanged(): Promise<void> {
-		await this.clearLocalSession("Hasło zostało zmienione. Zaloguj się ponownie nowym hasłem.");
+	async handlePasswordChanged(): Promise<ClearLocalSessionResult> {
+		return this.clearLocalSession(
+			"Hasło zostało zmienione. Zaloguj się ponownie nowym hasłem.",
+		);
 	}
 
 	handleUnauthorized(failedToken: string): void {
@@ -246,7 +391,7 @@ export class SessionController {
 			return;
 		}
 
-		this.generation += 1;
+		const requestId = ++this.generation;
 
 		this.setState({
 			status: "unauthenticated",
@@ -256,6 +401,19 @@ export class SessionController {
 			notice: "Sesja wygasła lub została unieważniona. Zaloguj się ponownie.",
 		});
 
-		void this.storage.deleteToken().catch(() => {});
+		void this.enqueueStorage(requestId, () => this.storage.deleteToken()).catch(() => {
+			if (requestId !== this.generation) {
+				return;
+			}
+
+			this.setState({
+				status: "restore_error",
+				user: null,
+				token: null,
+				restoreError:
+					"Sesja wygasła, ale nie udało się usunąć tokena z bezpiecznego magazynu urządzenia.",
+				notice: null,
+			});
+		});
 	}
 }

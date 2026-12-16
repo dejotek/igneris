@@ -5,6 +5,7 @@ import { getCurrentUserApi, loginApi, logoutApi } from "./auth-api";
 import {
 	SessionController,
 	type AuthStatus,
+	type ClearLocalSessionResult,
 	type LogoutResult,
 	type SessionState,
 } from "./session-controller";
@@ -18,8 +19,8 @@ export interface AuthContextValue {
 	isAuthenticated: boolean;
 	login: (email: string, password: string) => Promise<CurrentUserResponse>;
 	logout: () => Promise<LogoutResult>;
-	clearLocalSession: (notice?: string | null) => Promise<void>;
-	handlePasswordChanged: () => Promise<void>;
+	clearLocalSession: (notice?: string | null) => Promise<ClearLocalSessionResult>;
+	handlePasswordChanged: () => Promise<ClearLocalSessionResult>;
 	retryRestoreSession: () => Promise<void>;
 	clearNotice: () => void;
 	setNotice: (notice: string | null) => void;

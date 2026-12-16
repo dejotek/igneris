@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { UserStatus } from "@igneris/contracts";
 import { normalizeEmail } from "@igneris/shared";
@@ -38,6 +38,15 @@ export default function VerifyEmailScreen() {
 	const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
 	const activeDraftPassword = useDraftPassword ? (draft?.password ?? null) : null;
+
+	useFocusEffect(
+		useCallback(() => {
+			return () => {
+				setManualPassword("");
+				setCode("");
+			};
+		}, []),
+	);
 
 	useEffect(() => {
 		if (cooldownSeconds <= 0) {
@@ -83,6 +92,8 @@ export default function VerifyEmailScreen() {
 			});
 
 			clearDraft();
+			setManualPassword("");
+			setCode("");
 
 			if (response.status === UserStatus.ACTIVE) {
 				setNotice(response.message);
@@ -138,6 +149,8 @@ export default function VerifyEmailScreen() {
 
 	function handleCancel() {
 		clearDraft();
+		setManualPassword("");
+		setCode("");
 		router.replace("/login");
 	}
 

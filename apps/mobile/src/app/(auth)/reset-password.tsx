@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { normalizeEmail } from "@igneris/shared";
 import { Button, Card, ErrorMessage, PasswordInput, Screen, TextInput } from "@/components/ui";
@@ -34,6 +34,16 @@ export default function ResetPasswordScreen() {
 
 	const showRequestedInfo = params.requested === "1";
 
+	useFocusEffect(
+		useCallback(() => {
+			return () => {
+				setCode("");
+				setNewPassword("");
+				setConfirmPassword("");
+			};
+		}, []),
+	);
+
 	async function handleReset() {
 		if (submitting) {
 			return;
@@ -65,6 +75,9 @@ export default function ResetPasswordScreen() {
 				newPassword,
 			});
 
+			setCode("");
+			setNewPassword("");
+			setConfirmPassword("");
 			setNotice(
 				"Hasło zostało zmienione, a wszystkie dotychczasowe sesje unieważnione. Zaloguj się nowym hasłem.",
 			);

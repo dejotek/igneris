@@ -28,6 +28,7 @@ export default function RegisterScreen() {
 	useFocusEffect(
 		useCallback(() => {
 			clearDraft();
+			setPassword("");
 		}, [clearDraft]),
 	);
 
@@ -64,6 +65,7 @@ export default function RegisterScreen() {
 				infoMessage: response.message,
 			});
 
+			setPassword("");
 			router.push("/verify-email");
 		} catch (error) {
 			const apiEmailError = getFirstFieldError(error, "email");
@@ -157,6 +159,8 @@ export default function RegisterScreen() {
 					disabled={submitting}
 					hitSlop={8}
 					onPress={() => {
+						setEmail("");
+						setPassword("");
 						clearDraft();
 						router.replace("/login");
 					}}

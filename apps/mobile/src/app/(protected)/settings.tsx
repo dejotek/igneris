@@ -44,9 +44,13 @@ export default function SettingsScreen() {
 		setLoggingOut(true);
 
 		try {
-			await clearLocalSession(
+			const result = await clearLocalSession(
 				"Wylogowano lokalnie. Sesja na serwerze może pozostać aktywna do czasu wygaśnięcia lub zmiany hasła.",
 			);
+
+			if (!result.ok) {
+				setLogoutError(result.error);
+			}
 		} finally {
 			setLoggingOut(false);
 		}

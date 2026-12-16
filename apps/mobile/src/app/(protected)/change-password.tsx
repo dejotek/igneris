@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, Card, ErrorMessage, PasswordInput, Screen } from "@/components/ui";
 import { getErrorMessage, getFirstFieldError } from "@/lib/api/api-error";
@@ -24,6 +25,16 @@ export default function ChangePasswordScreen() {
 	const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
+
+	useFocusEffect(
+		useCallback(() => {
+			return () => {
+				setCurrentPassword("");
+				setNewPassword("");
+				setConfirmPassword("");
+			};
+		}, []),
+	);
 
 	async function handleSubmit() {
 		if (submitting) {
@@ -53,7 +64,15 @@ export default function ChangePasswordScreen() {
 				newPassword,
 			});
 
-			await handlePasswordChanged();
+			setCurrentPassword("");
+			setNewPassword("");
+			setConfirmPassword("");
+
+			const result = await handlePasswordChanged();
+
+			if (!result.ok) {
+				setSubmitError(result.error);
+			}
 		} catch (error) {
 			const apiCurrentError = getFirstFieldError(error, "currentPassword");
 			const apiNewError = getFirstFieldError(error, "newPassword");
