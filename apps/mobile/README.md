@@ -92,7 +92,8 @@ Zmiany kodu aplikacji mobilnej obsługuje Fast Refresh, niezależnie od Docker C
 | `pnpm --filter ./apps/mobile exec expo start --clear`   | Uruchamia Metro z wyczyszczonym cache.   |
 | `pnpm --filter ./apps/mobile exec expo start --tunnel`  | Uruchamia Metro w trybie tunelowym.      |
 | `pnpm --filter ./apps/mobile exec expo lint`            | Sprawdza kod za pomocą ESLint.           |
-| `pnpm --filter ./apps/mobile exec tsc --noEmit`         | Sprawdza poprawność typów TypeScript.    |
+| `pnpm --filter ./apps/mobile run typecheck`             | Sprawdza poprawność typów TypeScript.    |
+| `pnpm --filter ./apps/mobile run test`                  | Uruchamia testy jednostkowe (Vitest).    |
 | `pnpm --filter ./apps/mobile exec expo install --check` | Sprawdza zgodność zależności z SDK Expo. |
 
 Tryb tunelowy dotyczy połączenia z Metro, nie udostępnia automatycznie backendu. Dostęp do API musi być zapewniony osobno.
@@ -117,17 +118,23 @@ Powyższe polecenia są przykładami, a nie obowiązkowym etapem instalacji proj
 
 ```text
 apps/mobile/
-├── assets/             # Grafiki, ikony i pozostałe zasoby
+├── assets/                 # Grafiki, ikony i pozostałe zasoby
 ├── src/
-│   ├── app/            # Ekrany i nawigacja Expo Router
-│   └── components/     # Komponenty interfejsu
-├── .env.example        # Przykładowa konfiguracja środowiska
-├── app.json            # Konfiguracja Expo
-├── package.json        # Zależności i skrypty
+│   ├── app/                # Routing Expo Router: grupy (auth) i (protected)
+│   ├── components/ui/      # Współdzielone komponenty UI
+│   ├── lib/api/            # Klient HTTP (Fetch API) i obsługa błędów RFC 9457
+│   ├── modules/
+│   │   ├── auth/           # Sesje (SecureStore + Context), API i walidacja auth
+│   │   └── users/          # API i dialogi administracji kontami (ADMIN)
+│   └── theme/              # Podstawowa stylistyka aplikacji (kolory, typografia, odstępy)
+├── .env.example            # Przykładowa konfiguracja środowiska
+├── app.json                # Konfiguracja Expo (w tym expo-secure-store)
+├── package.json            # Zależności i skrypty
+├── vitest.config.mts       # Konfiguracja testów jednostkowych
 └── README.md
 ```
 
-Expo Router wykorzystuje nawigację opartą na plikach. Ekrany i układy nawigacji znajdują się w `src/app/`.
+Expo Router wykorzystuje nawigację opartą na plikach oraz `Stack.Protected`. Ekrany i układy nawigacji znajdują się w `src/app/`, a logika sesji, komunikacja z API i komponenty UI poza katalogiem routingu.
 
 ## Budowanie aplikacji
 
@@ -137,7 +144,15 @@ Konfiguracja EAS, profili buildów i podpisywania aplikacji zostanie przygotowan
 
 ## Stan projektu
 
-Aplikacja jest na etapie przygotowania fundamentu. Konfiguracja adresu API nie oznacza jeszcze, że klient REST API, logowanie i właściwe ekrany biznesowe zostały zaimplementowane.
+W aplikacji zaimplementowano fundament UI oraz pełny przepływ uwierzytelniania i zarządzania sesją (`IGN-T02-G`):
+
+- stanowe sesje z tokenem przechowywanym w `expo-secure-store` i weryfikowanym przez `GET /api/v1/auth/me` przy starcie (z zachowaniem tokena przy braku sieci i możliwością ponowienia połączenia);
+- chroniony routing (`Stack.Protected`) bez chwilowego wyświetlania chronionych ekranów podczas weryfikacji sesji;
+- logowanie, rejestrację, potwierdzanie e-maila (z tymczasowym stanem hasła w pamięci), ponowne wysyłanie kodu, ekran oczekiwania na akceptację, odzyskiwanie i resetowanie hasła;
+- ustawienia konta (e-mail, rola, zmiana hasła, wylogowanie z obsługą błędu sieciowego);
+- sekcję administracji kontami (wyłącznie dla roli `ADMIN`): przeglądanie zgłoszeń i kont, akceptacja, odrzucanie, blokowanie, odblokowywanie oraz zmiana roli z potwierdzeniem.
+
+Właściwy dashboard oraz pozostałe moduły biznesowe (członkowie, kwalifikacje, sprzęt, pojazdy, inwentaryzacje) zostaną dodane w kolejnych zadaniach.
 
 ## Dokumentacja
 

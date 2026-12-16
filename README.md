@@ -45,10 +45,10 @@ Celem projektu jest stworzenie aplikacji mobilnej ułatwiającej zarządzanie dz
 
 Projekt opiera się na czterech głównych obszarach:
 
-1. **Gotowość osobowa** – ewidencja członków oraz kontrola aktualności badań, szkoleń i uprawnień.
-2. **Ewidencja sprzętu** – identyfikacja za pomocą kodów QR, bieżący stan techniczny i historia użycia oraz serwisu.
-3. **Gotowość sprzętowa pojazdów** – ewidencja pojazdów, skrytek oraz inwentaryzacja wyposażenia.
-4. **Dokumentacja i raportowanie** – raporty PDF i dostęp do informacji historycznych.
+1. **Gotowość osobowa** - ewidencja członków oraz kontrola aktualności badań, szkoleń i uprawnień.
+2. **Ewidencja sprzętu** - identyfikacja za pomocą kodów QR, bieżący stan techniczny i historia użycia oraz serwisu.
+3. **Gotowość sprzętowa pojazdów** - ewidencja pojazdów, skrytek oraz inwentaryzacja wyposażenia.
+4. **Dokumentacja i raportowanie** - raporty PDF i dostęp do informacji historycznych.
 
 Funkcje uzupełniające obejmują historię wyjazdów, zbiórki, ćwiczenia, obecności i wyposażenie osobiste członków.
 
@@ -257,7 +257,7 @@ Współrzędne są przechowywane w postaci dziesiętnej. Brak lokalizacji nie un
 - przeglądanie historii spotkań i obecności,
 - generowanie prostych raportów obecności.
 
-Dla danej pary spotkanie–członek istnieje maksymalnie jeden wpis obecności. Nie przewiduje się punktacji, wag, rankingów ani oddzielnego modułu treningowego.
+Dla danej pary spotkanie-członek istnieje maksymalnie jeden wpis obecności. Nie przewiduje się punktacji, wag, rankingów ani oddzielnego modułu treningowego.
 
 ### 6.9. Raporty PDF
 
@@ -469,26 +469,24 @@ Wewnątrz modułów kontrolery obsługują komunikację HTTP, serwisy realizują
 
 ### 10.3. Struktura aplikacji mobilnej
 
-Obecny fundament:
+Aktualna struktura aplikacji mobilnej (po wdrożeniu uwierzytelniania `IGN-T02-G`):
 
 ```text
 apps/mobile/
 ├── assets/
 └── src/
-    ├── app/                    # Trasy Expo Router
-    │   ├── _layout.tsx
-    │   └── index.tsx
-    └── lib/
-        └── api/
-            ├── api-client.ts
-            └── api-error.ts
+    ├── app/                    # Trasy Expo Router: _layout.tsx, (auth)/, (protected)/
+    ├── components/ui/          # Współdzielone komponenty UI
+    ├── lib/api/                # Klient HTTP (Fetch API) i błędy RFC 9457
+    ├── modules/
+    │   ├── auth/               # Sesje (SecureStore + Context), API i walidacja auth
+    │   └── users/              # Administracja kontami (ADMIN)
+    └── theme/                  # Podstawowa stylistyka aplikacji
 ```
 
-Expo Router automatycznie tworzy trasy na podstawie plików w `src/app/`. Pliki `_layout.tsx` definiują układ nawigacji, a parametry dynamiczne są zapisywane w nawiasach kwadratowych, np. `[id]`.
+Expo Router automatycznie tworzy trasy na podstawie plików w `src/app/` i rozdziela grupy `(auth)` oraz `(protected)` przy użyciu `Stack.Protected`. Logika funkcjonalności, klient API, zarządzanie sesją i współdzielone komponenty znajdują się poza `src/app/`.
 
-Wraz z rozwojem aplikacji powstaną grupy tras `(auth)` i `(protected)` oraz katalogi funkcjonalności, wspólnych komponentów i hooków poza `src/app/`. Nie tworzy się pustych modułów z wyprzedzeniem.
-
-Wspólny klient API korzysta z `fetch`, adresu serwera ze zmiennej środowiskowej i prefiksu z pakietu `@igneris/shared`. Obsługuje odpowiedzi błędów zgodne z RFC 9457. Uwierzytelnianie i odświeżanie sesji zostaną dodane w IGN-T02. Aplikacja mobilna będzie wykonywać walidację na potrzeby UX, ale ostateczna walidacja i autoryzacja odbywają się na serwerze.
+Wspólny klient API korzysta z `fetch`, adresu serwera ze zmiennej środowiskowej `EXPO_PUBLIC_API_URL` (z wymogiem HTTPS w środowisku produkcyjnym) i prefiksu z pakietu `@igneris/shared`. Obsługuje metody `GET`/`POST`/`PATCH`, odpowiedzi `204`, nagłówek `Authorization: Bearer` dla stanowych sesji (opaque bearer tokens w `expo-secure-store`) oraz błędy RFC 9457. Aplikacja mobilna wykonuje walidację na potrzeby UX, ale ostateczna walidacja i autoryzacja odbywają się na serwerze.
 
 ## 11. API
 
@@ -732,7 +730,7 @@ Kontrast poszczególnych kombinacji kolorów należy zweryfikować podczas proje
 
 ## 15. Obsługa błędów
 
-System wykorzystuje [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html). Globalny filtr wyjątków NestJS przekształca błędy na przewidywalną strukturę, a globalny `ValidationPipe` sprawdza poprawność danych wejściowych i odrzuca niedozwolone pola.
+System wykorzystuje [RFC 9457 - Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html). Globalny filtr wyjątków NestJS przekształca błędy na przewidywalną strukturę, a globalny `ValidationPipe` sprawdza poprawność danych wejściowych i odrzuca niedozwolone pola.
 
 Przykład odpowiedzi HTTP 400 (`Content-Type: application/problem+json`):
 
@@ -811,7 +809,7 @@ Dla modułów uzupełniających należy dodatkowo przetestować zapis obecności
 
 ### 16.4. Kryterium ukończenia MVP
 
-MVP można uznać za ukończone, gdy wszystkie wymagania podstawowe F01–F20 są zrealizowane, krytyczne procesy przechodzą testy, API egzekwuje uprawnienia, a aplikacja mobilna umożliwia administratorowi wykonanie podstawowych scenariuszy bez osobnego panelu WWW. Demonstracja projektu wykorzystuje dane testowe zamiast rzeczywistych danych członków jednostki.
+MVP można uznać za ukończone, gdy wszystkie wymagania podstawowe F01-F20 są zrealizowane, krytyczne procesy przechodzą testy, API egzekwuje uprawnienia, a aplikacja mobilna umożliwia administratorowi wykonanie podstawowych scenariuszy bez osobnego panelu WWW. Demonstracja projektu wykorzystuje dane testowe zamiast rzeczywistych danych członków jednostki.
 
 ## 17. Plan realizacji
 
