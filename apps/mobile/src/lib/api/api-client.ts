@@ -1,40 +1,144 @@
 import { API_PREFIX } from "@igneris/shared";
-import { ApiError, isApiProblemDetails } from "./api-error";
+import { ApiError, HttpError, NetworkError, isApiProblemDetails } from "./api-error";
 
-function getApiUrl(path: string): string {
-	const baseUrl = process.env.EXPO_PUBLIC_API_URL;
+export type HttpMethod = "GET" | "POST" | "PATCH";
 
-	if (!baseUrl) {
-		throw new Error("Nie skonfigurowano adresu API.");
-	}
-
-	return `${baseUrl.replace(/\/+$/, "")}/${API_PREFIX}/${path.replace(/^\/+/, "")}`;
+export interface ApiRequestOptions {
+	auth?: boolean;
+	token?: string | null;
+	body?: unknown;
+	signal?: AbortSignal;
+	skipUnauthorizedHandler?: boolean;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-	const url = getApiUrl(path);
+interface ApiClientAuthHooks {
+	getToken: () => string | null;
+	onUnauthorized: (usedToken: string) => void;
+}
+
+let authHooks: ApiClientAuthHooks = {
+	getToken: () => null,
+	onUnauthorized: () => {},
+};
+
+export function configureApiClientAuth(hooks: ApiClientAuthHooks): void {
+	authHooks = hooks;
+}
+
+function isDevelopmentEnvironment(): boolean {
+	if (typeof __DEV__ !== "undefined") {
+		return __DEV__;
+	}
+
+	return process.env.NODE_ENV !== "production";
+}
+
+export function resolveApiUrl(
+	path: string,
+	baseUrl = process.env.EXPO_PUBLIC_API_URL,
+	isDev = isDevelopmentEnvironment(),
+): string {
+	if (!baseUrl || !baseUrl.trim()) {
+		throw new Error("Nie skonfigurowano adresu API (EXPO_PUBLIC_API_URL).");
+	}
+
+	const trimmedBaseUrl = baseUrl.trim().replace(/\/+$/, "");
+
+	if (!/^https?:\/\//i.test(trimmedBaseUrl)) {
+		throw new Error("Nieprawidłowy format adresu API.");
+	}
+
+	if (!isDev && !/^https:\/\//i.test(trimmedBaseUrl)) {
+		throw new Error("W środowisku produkcyjnym wymagane jest połączenie HTTPS.");
+	}
+
+	return `${trimmedBaseUrl}/${API_PREFIX}/${path.replace(/^\/+/, "")}`;
+}
+
+export async function apiRequest<T>(
+	method: HttpMethod,
+	path: string,
+	options: ApiRequestOptions = {},
+): Promise<T> {
+	const url = resolveApiUrl(path);
+	const headers: Record<string, string> = {
+		Accept: "application/json, application/problem+json",
+	};
+
+	const resolvedToken =
+		options.token !== undefined ? options.token : options.auth ? authHooks.getToken() : null;
+
+	if (resolvedToken) {
+		headers.Authorization = `Bearer ${resolvedToken}`;
+	}
+
+	let serializedBody: string | undefined;
+
+	if (options.body !== undefined) {
+		headers["Content-Type"] = "application/json";
+		serializedBody = JSON.stringify(options.body);
+	}
 
 	let response: Response;
 
 	try {
 		response = await fetch(url, {
-			headers: {
-				Accept: "application/json, application/problem+json",
-			},
+			method,
+			headers,
+			body: serializedBody,
+			signal: options.signal,
 		});
-	} catch {
-		throw new Error("Nie można połączyć się z serwerem.");
+	} catch (error) {
+		if (error instanceof Error && error.name === "AbortError") {
+			throw error;
+		}
+
+		throw new NetworkError();
 	}
 
 	if (!response.ok) {
-		const body: unknown = await response.json().catch(() => null);
+		const rawBody: unknown = await response.json().catch(() => null);
 
-		if (isApiProblemDetails(body)) {
-			throw new ApiError(body);
+		if (response.status === 401 && resolvedToken && !options.skipUnauthorizedHandler) {
+			authHooks.onUnauthorized(resolvedToken);
 		}
 
-		throw new Error(`Błąd serwera (HTTP ${response.status}).`);
+		if (isApiProblemDetails(rawBody)) {
+			throw new ApiError(rawBody);
+		}
+
+		throw new HttpError(response.status);
 	}
 
-	return (await response.json()) as T;
+	if (response.status === 204) {
+		return undefined as T;
+	}
+
+	const text = await response.text();
+
+	if (!text) {
+		return undefined as T;
+	}
+
+	return JSON.parse(text) as T;
+}
+
+export function apiGet<T>(path: string, options?: Omit<ApiRequestOptions, "body">): Promise<T> {
+	return apiRequest<T>("GET", path, options);
+}
+
+export function apiPost<T>(
+	path: string,
+	body?: unknown,
+	options?: Omit<ApiRequestOptions, "body">,
+): Promise<T> {
+	return apiRequest<T>("POST", path, { ...options, body });
+}
+
+export function apiPatch<T>(
+	path: string,
+	body?: unknown,
+	options?: Omit<ApiRequestOptions, "body">,
+): Promise<T> {
+	return apiRequest<T>("PATCH", path, { ...options, body });
 }
