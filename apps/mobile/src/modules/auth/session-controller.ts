@@ -328,6 +328,16 @@ export class SessionController {
 		);
 
 		if (!cleared.ok) {
+			if (requestId === this.generation) {
+				this.setState({
+					status: "restore_error",
+					user: null,
+					token: null,
+					restoreError: cleared.error,
+					notice: null,
+				});
+			}
+
 			return {
 				ok: false,
 				error: cleared.error,
@@ -381,9 +391,23 @@ export class SessionController {
 	}
 
 	async handlePasswordChanged(): Promise<ClearLocalSessionResult> {
-		return this.clearLocalSession(
+		const requestId = ++this.generation;
+		const cleared = await this.clearLocalSessionForRequest(
+			requestId,
 			"Hasło zostało zmienione. Zaloguj się ponownie nowym hasłem.",
 		);
+
+		if (!cleared.ok && requestId === this.generation) {
+			this.setState({
+				status: "restore_error",
+				user: null,
+				token: null,
+				restoreError: cleared.error,
+				notice: null,
+			});
+		}
+
+		return cleared;
 	}
 
 	handleUnauthorized(failedToken: string): void {

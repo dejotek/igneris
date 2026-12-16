@@ -400,7 +400,19 @@ describe("SessionController", () => {
 
 		const logoutResult = await controller.logout();
 		expect(logoutResult.ok).toBe(false);
-		expect(controller.getState().status).toBe("authenticated");
+		expect(controller.getState()).toMatchObject({
+			status: "restore_error",
+			user: null,
+			token: null,
+		});
+
+		const passwordResult = await controller.handlePasswordChanged();
+		expect(passwordResult.ok).toBe(false);
+		expect(controller.getState()).toMatchObject({
+			status: "restore_error",
+			user: null,
+			token: null,
+		});
 	});
 
 	it("rejects login and does not authenticate when saveToken fails", async () => {

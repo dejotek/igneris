@@ -333,21 +333,21 @@ Identyfikatory są nadane na nowo po ograniczeniu zakresu pierwotnej specyfikacj
 
 ## 8. Wymagania niefunkcjonalne
 
-| ID   | Obszar             | Wymaganie                                                                                                                                                                                                                          |
-| ---- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NF01 | Użyteczność        | Interfejs powinien być prosty, czytelny i dostosowany do użytkowania na telefonie.                                                                                                                                                 |
-| NF02 | Responsywność      | Ekrany powinny działać na różnych rozmiarach urządzeń, uwzględniając klawiaturę, obszary bezpieczne oraz czytelne elementy dotykowe.                                                                                               |
-| NF03 | Uwierzytelnianie   | Hasła są przechowywane wyłącznie w postaci bezpiecznych skrótów. API korzysta z krótkotrwałych tokenów dostępowych JWT i mechanizmu odnawialnych sesji.                                                                            |
-| NF04 | Autoryzacja        | Każdy chroniony endpoint weryfikuje uprawnienia oraz dostęp do konkretnego zasobu. Ukrycie przycisku w aplikacji nie zastępuje kontroli po stronie API.                                                                            |
-| NF05 | Ochrona danych     | Dane członków, w tym osób niepełnoletnich i informacje o ważności badań, są ograniczone do niezbędnego zakresu. Należy ustalić zasady dostępu, retencji, archiwizacji i podstawę przetwarzania przed użyciem rzeczywistych danych. |
-| NF06 | Spójność           | Operacje zmieniające stan sprzętu, jego historię lub wynik inwentaryzacji wykorzystują transakcje oraz ograniczenia integralności bazy.                                                                                            |
-| NF07 | Wydajność          | Listy mogą być filtrowane, sortowane i stronicowane po stronie backendu. Zakres odpowiedzi jest ograniczony do danych potrzebnych danemu ekranowi.                                                                                 |
-| NF08 | Odporność na błędy | Aplikacja obsługuje brak połączenia, brak danych, wygasłe sesje i nieudane operacje. Nie potwierdza zapisu, dopóki API go nie zatwierdzi.                                                                                          |
-| NF09 | Raporty            | Dokumenty PDF są czytelne, zawierają zakres danych i datę wygenerowania oraz poprawnie wyświetlają polskie znaki.                                                                                                                  |
-| NF10 | Utrzymanie         | Kod jest podzielony na moduły domenowe; zmiany schematu bazy są realizowane za pomocą migracji.                                                                                                                                    |
-| NF11 | Testowalność       | Reguły biznesowe, uprawnienia i krytyczne procesy zapisu podlegają automatycznym testom.                                                                                                                                           |
-| NF12 | Komunikacja        | Środowisko produkcyjne korzysta z HTTPS; dane uwierzytelniające nie są umieszczane w publicznej konfiguracji aplikacji.                                                                                                            |
-| NF13 | Odtwarzanie danych | Baza danych powinna podlegać regularnym kopiom zapasowym; przed wdrożeniem produkcyjnym należy zweryfikować możliwość ich odtworzenia.                                                                                             |
+| ID   | Obszar             | Wymaganie                                                                                                                                                                                                                                                                                            |
+| ---- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NF01 | Użyteczność        | Interfejs powinien być prosty, czytelny i dostosowany do użytkowania na telefonie.                                                                                                                                                                                                                   |
+| NF02 | Responsywność      | Ekrany powinny działać na różnych rozmiarach urządzeń, uwzględniając klawiaturę, obszary bezpieczne oraz czytelne elementy dotykowe.                                                                                                                                                                 |
+| NF03 | Uwierzytelnianie   | Hasła są przechowywane wyłącznie w postaci bezpiecznych skrótów. API korzysta z serwerowych sesji uwierzytelnianych losowymi tokenami sesyjnymi (opaque bearer tokens) przechowywanymi w bazie jako skróty SHA-256, z limitem 30 dni ważności, 7 dni nieaktywności i natychmiastowym unieważnianiem. |
+| NF04 | Autoryzacja        | Każdy chroniony endpoint weryfikuje uprawnienia oraz dostęp do konkretnego zasobu. Ukrycie przycisku w aplikacji nie zastępuje kontroli po stronie API.                                                                                                                                              |
+| NF05 | Ochrona danych     | Dane członków, w tym osób niepełnoletnich i informacje o ważności badań, są ograniczone do niezbędnego zakresu. Należy ustalić zasady dostępu, retencji, archiwizacji i podstawę przetwarzania przed użyciem rzeczywistych danych.                                                                   |
+| NF06 | Spójność           | Operacje zmieniające stan sprzętu, jego historię lub wynik inwentaryzacji wykorzystują transakcje oraz ograniczenia integralności bazy.                                                                                                                                                              |
+| NF07 | Wydajność          | Listy mogą być filtrowane, sortowane i stronicowane po stronie backendu. Zakres odpowiedzi jest ograniczony do danych potrzebnych danemu ekranowi.                                                                                                                                                   |
+| NF08 | Odporność na błędy | Aplikacja obsługuje brak połączenia, brak danych, wygasłe sesje i nieudane operacje. Nie potwierdza zapisu, dopóki API go nie zatwierdzi.                                                                                                                                                            |
+| NF09 | Raporty            | Dokumenty PDF są czytelne, zawierają zakres danych i datę wygenerowania oraz poprawnie wyświetlają polskie znaki.                                                                                                                                                                                    |
+| NF10 | Utrzymanie         | Kod jest podzielony na moduły domenowe; zmiany schematu bazy są realizowane za pomocą migracji.                                                                                                                                                                                                      |
+| NF11 | Testowalność       | Reguły biznesowe, uprawnienia i krytyczne procesy zapisu podlegają automatycznym testom.                                                                                                                                                                                                             |
+| NF12 | Komunikacja        | Środowisko produkcyjne korzysta z HTTPS; dane uwierzytelniające nie są umieszczane w publicznej konfiguracji aplikacji.                                                                                                                                                                              |
+| NF13 | Odtwarzanie danych | Baza danych powinna podlegać regularnym kopiom zapasowym; przed wdrożeniem produkcyjnym należy zweryfikować możliwość ich odtworzenia.                                                                                                                                                               |
 
 ## 9. Technologie
 
@@ -359,7 +359,7 @@ Identyfikatory są nadane na nowo po ograniczeniu zakresu pierwotnej specyfikacj
 - PostgreSQL jako relacyjna baza danych,
 - TypeORM do mapowania encji, zapytań, migracji i transakcji,
 - `class-validator` i `class-transformer` do walidacji kontraktów wejściowych,
-- planowane uwierzytelnianie JWT oraz mechanizm sesji odnawialnych,
+- haszowanie haseł Argon2id oraz stanowe sesje z losowymi tokenami (opaque bearer tokens, skrót SHA-256 w PostgreSQL),
 - biblioteka generowania PDF, wybrana na etapie implementacji raportów,
 - Vitest i Supertest do testów backendu.
 
@@ -370,12 +370,12 @@ Strapi nie stanowi części architektury. Backend odpowiada za reguły biznesowe
 - React Native, Expo i TypeScript,
 - Expo Router do nawigacji opartej na strukturze plików (`src/app/`),
 - Fetch API i wspólny klient HTTP obsługujący błędy RFC 9457,
+- Expo SecureStore do bezpiecznego przechowywania tokena sesyjnego,
 - współdzielone pakiety `@igneris/contracts` oraz `@igneris/shared`.
 
 Biblioteki planowane dla modułów biznesowych:
 
 - Expo Camera do skanowania kodów QR,
-- Expo SecureStore do bezpiecznego przechowywania danych sesji,
 - Expo FileSystem i Expo Sharing do pobierania i udostępniania raportów,
 - React Native Maps w przypadku realizacji modułu zdarzeń.
 
@@ -403,8 +403,8 @@ flowchart TD
     API["NestJS — REST API"]
     Modules["Moduły domenowe i kontrola dostępu"]
     DB[("PostgreSQL")]
-    Mobile -->|HTTPS / JWT| API
-    Web -.->|HTTPS / JWT| API
+    Mobile -->|HTTPS / Bearer| API
+    Web -.->|HTTPS / Bearer| API
     API --> Modules
     Modules -->|TypeORM| DB
 ```
@@ -498,12 +498,20 @@ Poniższe endpointy biznesowe są propozycją kontraktu, nie wykazem już zaimpl
 
 | Metoda     | Endpoint                         | Przeznaczenie                                     |
 | ---------- | -------------------------------- | ------------------------------------------------- |
-| POST       | `/auth/login`                    | Rozpoczęcie sesji                                 |
-| POST       | `/auth/refresh`                  | Odnowienie sesji                                  |
-| POST       | `/auth/logout`                   | Zakończenie sesji                                 |
-| GET        | `/users/me`                      | Dane zalogowanego użytkownika                     |
-| GET, POST  | `/users`                         | Lista i tworzenie kont                            |
-| PATCH      | `/users/:id`                     | Aktualizacja konta lub roli                       |
+| POST       | `/auth/register`                 | Rejestracja nowego konta                          |
+| POST       | `/auth/verify-email`             | Potwierdzenie adresu e-mail kodem                 |
+| POST       | `/auth/resend-verification-code` | Ponowne wysłanie kodu weryfikacyjnego             |
+| POST       | `/auth/login`                    | Rozpoczęcie stanowej sesji                        |
+| POST       | `/auth/logout`                   | Zakończenie bieżącej sesji                        |
+| GET        | `/auth/me`                       | Dane zalogowanego użytkownika                     |
+| POST       | `/auth/forgot-password`          | Wysłanie kodu resetowania hasła                   |
+| POST       | `/auth/reset-password`           | Reset hasła jednorazowym kodem                    |
+| POST       | `/auth/change-password`          | Zmiana hasła zalogowanego użytkownika             |
+| GET        | `/users`                         | Lista kont jednostki (ADMIN)                      |
+| GET        | `/users/pending`                 | Lista potwierdzonych zgłoszeń (ADMIN)             |
+| POST       | `/users/:id/{approve,reject}`    | Akceptacja lub odrzucenie zgłoszenia (ADMIN)      |
+| POST       | `/users/:id/{block,unblock}`     | Blokada lub odblokowanie konta (ADMIN)            |
+| PATCH      | `/users/:id/role`                | Zmiana roli konta (ADMIN)                         |
 | GET        | `/departments/current`           | Dane bieżącej jednostki                           |
 | GET, POST  | `/members`                       | Lista i tworzenie członków                        |
 | GET, PATCH | `/members/:id`                   | Szczegóły i aktualizacja członka                  |
@@ -537,7 +545,7 @@ Poniższe endpointy biznesowe są propozycją kontraktu, nie wykazem już zaimpl
 Chronione endpointy wymagają nagłówka:
 
 ```http
-Authorization: Bearer <access_token>
+Authorization: Bearer <session_token>
 ```
 
 Przykładowe filtrowanie:
@@ -561,7 +569,7 @@ Model relacyjny wykorzystuje pojedyncze identyfikatory `id` typu UUID. Nie stosu
 | ----------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Department`                  | Jednostka OSP                                | `name`, `address`                                                                                                                               |
 | `User`                        | Konto aplikacyjne                            | `departmentId`, `memberId` (opcjonalne), `email`, `passwordHash`, `role`, `status`                                                              |
-| `Session`                     | Odnawialna sesja użytkownika                 | `userId`, `refreshTokenHash`, `expiresAt`, `revokedAt`                                                                                          |
+| `Session`                     | Stanowa sesja użytkownika                    | `userId`, `tokenHash`, `lastActivityAt`, `expiresAt`, `revokedAt`                                                                               |
 | `Member`                      | Profil członka jednostki                     | `departmentId`, `firstName`, `lastName`, `birthDate`, `joinedAt`, `membershipType`, `function`, `status`                                        |
 | `MemberGroup`                 | Grupa organizacyjna                          | `departmentId`, `name`                                                                                                                          |
 | `GroupMembership`             | Przynależność członka do grupy               | `groupId`, `memberId`                                                                                                                           |

@@ -224,7 +224,7 @@ apps/server/
 
 ## Stan projektu
 
-Obecnie przygotowywany jest fundament techniczny backendu. Konfiguracja TypeORM, migracji, mechanizmów bezpieczeństwa i właściwych modułów biznesowych będzie dodawana w kolejnych etapach. Działająca usługa PostgreSQL w Dockerze nie oznacza jeszcze, że backend jest z nią połączony.
+Backend posiada wdrożony fundament techniczny (`IGN-T01`) oraz pełny moduł kont, uwierzytelniania i administracji użytkownikami: PostgreSQL z migracjami TypeORM (`synchronize: false`), obsługę błędów RFC 9457, Swagger (DEV), Argon2id, kody weryfikacyjne HMAC-SHA-256 z Nodemailer/Mailpit, stanowe sesje (opaque bearer tokens, limit 30 dni ważności i 7 dni nieaktywności), globalny `SessionAuthGuard`/`RolesGuard`, CLI `pnpm account:create` oraz zarządzanie kontami dla roli `ADMIN`.
 
 ## Dokumentacja
 

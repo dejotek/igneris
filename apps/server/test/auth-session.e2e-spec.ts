@@ -10,6 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserRole, UserStatus } from '@igneris/contracts';
 import request from 'supertest';
 import { DataSource, UpdateQueryBuilder } from 'typeorm';
+import type { ObjectLiteral } from 'typeorm';
 import {
   afterAll,
   beforeAll,
@@ -489,11 +490,13 @@ describe('Auth login, stateful opaque sessions, logout, and guards (e2e)', () =>
       UpdateQueryBuilder.prototype,
       'execute',
     )!.value as (
-      this: UpdateQueryBuilder<unknown>,
-    ) => ReturnType<UpdateQueryBuilder<unknown>['execute']>;
+      this: UpdateQueryBuilder<ObjectLiteral>,
+    ) => ReturnType<UpdateQueryBuilder<ObjectLiteral>['execute']>;
     const executeSpy = vi
       .spyOn(UpdateQueryBuilder.prototype, 'execute')
-      .mockImplementation(async function (this: UpdateQueryBuilder<unknown>) {
+      .mockImplementation(async function (
+        this: UpdateQueryBuilder<ObjectLiteral>,
+      ) {
         enteredUpdates += 1;
         if (enteredUpdates === 2) {
           releaseBarrier();
